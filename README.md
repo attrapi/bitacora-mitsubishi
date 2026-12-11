@@ -49,6 +49,11 @@ Arriba a la derecha, **Historial**: cada mes que generas queda ahí con su Excel
 completo, para consultarlo o volver a descargarlo. Vive en IndexedDB, en ese
 navegador y esa computadora. **El Excel que descargas es el respaldo de verdad.**
 
+Empieza vacío, y solo lista lo que generaste *desde aquí*: el navegador guarda
+cada sitio aparte, así que lo que hayas generado abriendo el archivo en tu disco
+no aparece en esta página, ni al revés. La página tampoco trae meses que mostrar
+por su cuenta: el formato que lleva dentro está en blanco.
+
 ## Privacidad
 
 - La página **no manda nada a ningún servidor**. Todo pasa dentro de tu
@@ -72,5 +77,6 @@ navegador y esa computadora. **El Excel que descargas es el respaldo de verdad.*
 
 Se armó con los scripts `hacer_plantilla.py` (saca la plantilla en blanco a
 partir de un libro real) y `hacer_publico.py` (incrusta la plantilla, quita el
-bloque que pedía cargar un archivo, y se niega a escribir la página si detecta
-un dato que no debería salir).
+bloque que pedía cargar un archivo y la lista de meses del libro en el
+historial, y se niega a escribir la página si detecta un dato que no debería
+salir).

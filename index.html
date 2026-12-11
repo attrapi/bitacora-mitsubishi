@@ -591,18 +591,14 @@ footer{max-width:1180px; margin:0 auto; padding:0 26px 60px; color:var(--tinta-3
     <span class="cont"><button class="btn chico fantasma" id="cerrarHist" type="button">← Volver</button></span>
   </div>
   <p class="lede">Cada mes que generas aquí queda guardado con su Excel, para volver a consultarlo
-    o a descargarlo. Abajo, los meses que ya venían dentro del libro.</p>
+    o a descargarlo.</p>
 
   <div class="barra-acciones" style="margin-top:6px">
     <button class="btn chico fantasma" id="btnVaciarHist" type="button">Vaciar el historial</button>
-    <span class="der"><button class="btn chico fantasma" id="btnLibroBase" type="button">Volver al libro incluido</button></span>
   </div>
 
   <h3 class="sub-h">Generados en esta computadora</h3>
   <div id="listaHist"></div>
-
-  <h3 class="sub-h">Meses que trae el libro</h3>
-  <div id="tablaLibro"></div>
 
   <p class="ayuda" style="margin-top:20px">El historial vive en este navegador, en esta computadora.
     Si limpias los datos del navegador o entras desde otro equipo, no estará: el Excel que descargas
@@ -1338,7 +1334,7 @@ async function generarXlsx(){
     const cands = S.libro.hojas.slice().sort((a,b) => b.dias - a.dias);
     const plantilla = cands.find(h => h.dias === dd) || cands[0];
     if (plantilla.dias < dd)
-      throw new Error(`La plantilla más larga tiene ${plantilla.dias} días y el mes necesita ${dd}. Duplica a mano una pestaña de 31 días en el Excel y cárgalo en «El libro → Usar otro archivo».`);
+      throw new Error(`La plantilla más larga tiene ${plantilla.dias} días y el mes necesita ${dd}. Esta página solo trae plantillas de 30 y 31 días.`);
 
     let hoja = await txt(plantilla.ruta);
     let wb = await txt('xl/workbook.xml');
@@ -1583,7 +1579,8 @@ async function pintarHistorial(){
     pintarHistorial();
   }));
 
-  /* los meses que ya venían en el libro */
+  /* los meses que ya venían en el libro; el bloque no existe en la versión pública */
+  if (!$('#tablaLibro')) return;
   const hojas = (S.libro ? S.libro.hojas : []).filter(h => !h.enBlanco)   // las plantillas no son meses
     .sort((a,b) => ((b.anio||0)*12 + (b.mes||0)) - ((a.anio||0)*12 + (a.mes||0)));
   $('#tablaLibro').innerHTML = hojas.length ? hojas.map((h,i) => `
@@ -1599,7 +1596,7 @@ async function pintarHistorial(){
       </div>
     </details>`).join('')
     : (S.libro && S.libro.hojas.some(h => h.enBlanco)
-        ? '<p class="vacio">Este libro solo trae el formato en blanco, sin ningún mes capturado. Carga tu Excel en <b>El libro → Usar otro archivo…</b> y aquí aparecerán sus meses.</p>'
+        ? '<p class="vacio">Este libro solo trae el formato en blanco, sin ningún mes capturado. Genera un mes y aparecerá arriba, con su Excel.</p>'
         : '<p class="vacio">No hay ninguna pestaña con el formato de la bitácora.</p>');
 }
 
@@ -1627,7 +1624,7 @@ $('#btnVaciarHist').addEventListener('click', async () => {
   for (const r of await leerMeses()) await borrarMes(r.id);
   pintarHistorial();
 });
-$('#btnLibroBase').addEventListener('click', async () => {
+if ($('#btnLibroBase')) $('#btnLibroBase').addEventListener('click', async () => {
   localStorage.removeItem(LLAVE);
   try{ await usarIncrustado(); }catch(e){ sinLibro(e.message || String(e)); }
   pintarHistorial();
