@@ -435,7 +435,7 @@ footer{max-width:1180px; margin:0 auto; padding:0 26px 60px; color:var(--tinta-3
     <h2 class="serif">Los <em>datos</em> del mes</h2>
     <span class="cont">Paso 1 de 2</span>
   </div>
-  <p class="lede">El Excel oficial ya viene dentro de esta página: no hay que soltar nada. Contesta
+  <p class="lede" id="lede">El Excel ya está cargado en esta página: no hay que soltar nada. Contesta
     las cinco preguntas y la página arma el mes completo y escribe la pestaña nueva.</p>
 
   <details class="acor libro" id="panelLibro" style="margin-bottom:18px">
@@ -811,10 +811,13 @@ function filasDeHoja(xml, sst, n){
   return out;
 }
 
+const LEDE_NORMAL = $('#lede').innerHTML;
+
 function pintarLibro(){
   const L = S.libro, u = L.ultima;
   const dias = [...new Set(L.hojas.map(h => h.dias))].sort((a,b) => b-a);
   if (L.enBlanco){ pintarLibroEnBlanco(L, dias); prepararPaso2(); actualizarCifras(); return; }
+  $('#lede').innerHTML = LEDE_NORMAL;
   $('#libroNota').textContent = `${u.nomMes || u.nombre} ${u.anio || ''} · cierra en ${nf(u.kmFin)} km`;
   $('#libroTiles').innerHTML = `
     <div class="tile"><div class="et">Último mes capturado</div><div class="vl">${esc(u.nomMes||u.nombre)}</div><div class="sb">${u.anio||''}</div></div>
@@ -838,6 +841,9 @@ function pintarLibroEnBlanco(L, dias){
     <div class="tile"><div class="et">Plantillas</div><div class="vl">${dias.join(' · ')}</div><div class="sb">días</div></div>
     <div class="tile"><div class="et">Vehículo</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>
     <div class="tile"><div class="et">Resguardante</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>`;
+  $('#lede').innerHTML = `Esta página trae dentro el <b>formato en blanco</b> de la bitácora.
+    Carga tu Excel una sola vez aquí abajo y de ahí en adelante arranca con el tuyo: contestas las cinco
+    preguntas y la página arma el mes completo y escribe la pestaña nueva.`;
   $('#libroPie').innerHTML = `<b>${esc(L.nombre)}</b> · ${esc(L.origen)}.
     Trae el formato completo —encabezados, fórmulas, bordes y la configuración de impresión— <b>sin datos</b>:
     ni meses, ni kilometrajes, ni los datos del vehículo y del resguardante.
