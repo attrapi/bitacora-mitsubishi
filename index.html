@@ -818,6 +818,7 @@ function pintarLibro(){
   const dias = [...new Set(L.hojas.map(h => h.dias))].sort((a,b) => b-a);
   if (L.enBlanco){ pintarLibroEnBlanco(L, dias); prepararPaso2(); actualizarCifras(); return; }
   $('#lede').innerHTML = LEDE_NORMAL;
+  $('#libroPie').style.margin = '';
   $('#libroNota').textContent = `${u.nomMes || u.nombre} ${u.anio || ''} · cierra en ${nf(u.kmFin)} km`;
   $('#libroTiles').innerHTML = `
     <div class="tile"><div class="et">Último mes capturado</div><div class="vl">${esc(u.nomMes||u.nombre)}</div><div class="sb">${u.anio||''}</div></div>
@@ -833,23 +834,19 @@ function pintarLibro(){
 
 /* el libro en blanco: trae el formato y nada más. Se dice tal cual, sin inventar meses. */
 function pintarLibroEnBlanco(L, dias){
+  // no hay nada que mostrar: fuera las casillas vacias, se queda solo lo que sirve
   $('#panelLibro').open = true;
   $('#libroNota').textContent = `el formato en blanco · plantillas de ${dias.join(' y ')} días`;
-  $('#libroTiles').innerHTML = `
-    <div class="tile marcada"><div class="et">Este libro</div><div class="vl" style="font-size:22px">En blanco</div>
-      <div class="sb">el formato, sin ningún mes capturado</div></div>
-    <div class="tile"><div class="et">Plantillas</div><div class="vl">${dias.join(' · ')}</div><div class="sb">días</div></div>
-    <div class="tile"><div class="et">Vehículo</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>
-    <div class="tile"><div class="et">Resguardante</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>`;
+  $('#libroTiles').innerHTML = '';
   $('#lede').innerHTML = `Esta página trae dentro el <b>formato en blanco</b> de la bitácora.
     Carga tu Excel una sola vez aquí abajo y de ahí en adelante arranca con el tuyo: contestas las cinco
     preguntas y la página arma el mes completo y escribe la pestaña nueva.`;
-  $('#libroPie').innerHTML = `<b>${esc(L.nombre)}</b> · ${esc(L.origen)}.
-    Trae el formato completo —encabezados, fórmulas, bordes y la configuración de impresión— <b>sin datos</b>:
-    ni meses, ni kilometrajes, ni los datos del vehículo y del resguardante.
-    Puedes generar un mes así y llenar esos datos a mano en el Excel que baja, pero lo cómodo es
-    <b>cargar tu libro real una sola vez</b> aquí abajo, en <i>Usar otro archivo…</i>: de ahí en adelante esta página
-    arranca con el tuyo, y tu Excel nunca sale de tu navegador.`;
+  $('#libroPie').innerHTML = `Esta página trae el formato completo —encabezados, fórmulas, bordes y la
+    configuración de impresión— <b>sin un solo dato</b>. Puedes generar un mes así y escribir a mano,
+    en el Excel que baja, los datos del vehículo y del resguardante; pero lo cómodo es
+    <b>cargar tu libro una sola vez</b> aquí abajo, en <i>Usar otro archivo…</i>: de ahí en adelante
+    esta página arranca con el tuyo, y tu Excel nunca sale de tu navegador.`;
+  $('#libroPie').style.margin = '0';
 }
 
 function sinLibro(mensaje){
