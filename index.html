@@ -438,18 +438,6 @@ footer{max-width:1180px; margin:0 auto; padding:0 26px 60px; color:var(--tinta-3
   <p class="lede" id="lede">El Excel ya está cargado en esta página: no hay que soltar nada. Contesta
     las cinco preguntas y la página arma el mes completo y escribe la pestaña nueva.</p>
 
-  <details class="acor libro" id="panelLibro" style="margin-bottom:18px">
-    <summary>El libro <span class="nota" id="libroNota">cargando…</span></summary>
-    <div class="dentro">
-      <div class="tiles" id="libroTiles"></div>
-      <p class="ayuda" id="libroPie" style="margin:14px 0 0"></p>
-      <div class="barra-acciones" style="margin-top:14px">
-        <button class="btn chico fantasma" id="btnOriginal" type="button">Volver al libro incluido</button>
-        <span class="der"><label class="btn chico" for="archivo">Usar otro archivo…</label></span>
-      </div>
-      <input type="file" id="archivo" accept=".xlsx" aria-label="Otro archivo de la bitácora">
-    </div>
-  </details>
 
   <div class="tarjeta" style="--i:0; padding:24px 26px">
     <ol class="preguntas">
@@ -818,6 +806,7 @@ function pintarLibro(){
   const dias = [...new Set(L.hojas.map(h => h.dias))].sort((a,b) => b-a);
   if (L.enBlanco){ pintarLibroEnBlanco(L, dias); prepararPaso2(); actualizarCifras(); return; }
   $('#lede').innerHTML = LEDE_NORMAL;
+  if (!$('#panelLibro')){ prepararPaso2(); actualizarCifras(); return; }   // no está el bloque: no hay nada que pintar
   $('#libroPie').style.margin = '';
   $('#libroNota').textContent = `${u.nomMes || u.nombre} ${u.anio || ''} · cierra en ${nf(u.kmFin)} km`;
   $('#libroTiles').innerHTML = `
@@ -834,13 +823,18 @@ function pintarLibro(){
 
 /* el libro en blanco: trae el formato y nada más. Se dice tal cual, sin inventar meses. */
 function pintarLibroEnBlanco(L, dias){
+  const hayPanel = !!$('#panelLibro');
+  $('#lede').innerHTML = hayPanel
+    ? `Esta página trae dentro el <b>formato en blanco</b> de la bitácora.
+       Carga tu Excel una sola vez aquí abajo y de ahí en adelante arranca con el tuyo: contestas las cinco
+       preguntas y la página arma el mes completo y escribe la pestaña nueva.`
+    : `El formato de la bitácora ya viene dentro de esta página: no hay que soltar nada. Contesta las cinco
+       preguntas y la página arma el mes completo y escribe la pestaña nueva.`;
+  if (!hayPanel) return;
   // no hay nada que mostrar: fuera las casillas vacias, se queda solo lo que sirve
   $('#panelLibro').open = true;
   $('#libroNota').textContent = `el formato en blanco · plantillas de ${dias.join(' y ')} días`;
   $('#libroTiles').innerHTML = '';
-  $('#lede').innerHTML = `Esta página trae dentro el <b>formato en blanco</b> de la bitácora.
-    Carga tu Excel una sola vez aquí abajo y de ahí en adelante arranca con el tuyo: contestas las cinco
-    preguntas y la página arma el mes completo y escribe la pestaña nueva.`;
   $('#libroPie').innerHTML = `Esta página trae el formato completo —encabezados, fórmulas, bordes y la
     configuración de impresión— <b>sin un solo dato</b>. Puedes generar un mes así y escribir a mano,
     en el Excel que baja, los datos del vehículo y del resguardante; pero lo cómodo es
@@ -850,9 +844,11 @@ function pintarLibroEnBlanco(L, dias){
 }
 
 function sinLibro(mensaje){
-  $('#panelLibro').open = true;
-  $('#libroNota').textContent = 'no se pudo abrir';
-  $('#libroPie').innerHTML = `<span style="color:var(--mal)">${esc(mensaje)}</span>`;
+  if ($('#panelLibro')){
+    $('#panelLibro').open = true;
+    $('#libroNota').textContent = 'no se pudo abrir';
+    $('#libroPie').innerHTML = `<span style="color:var(--mal)">${esc(mensaje)}</span>`;
+  }
   $('#btnGenerar').disabled = true;
 }
 
@@ -902,7 +898,7 @@ async function arrancar(){
   catch(e){ sinLibro(e.message || String(e)); }
 }
 
-$('#btnOriginal').addEventListener('click', async () => {
+if ($('#btnOriginal')) $('#btnOriginal').addEventListener('click', async () => {
   localStorage.removeItem(LLAVE);
   try{ await usarIncrustado(); } catch(e){ sinLibro(e.message || String(e)); }
 });
@@ -914,10 +910,10 @@ async function recibirArchivo(file){
     await usarLibro(bytes, file.name, 'el archivo que elegiste');
     guardarLibro(file.name, bytes);
   }catch(e){
-    $('#libroPie').innerHTML = `<span style="color:var(--mal)">No pude leer «${esc(file.name)}»: ${esc(e.message || e)}</span>`;
+    if ($('#libroPie')) $('#libroPie').innerHTML = `<span style="color:var(--mal)">No pude leer «${esc(file.name)}»: ${esc(e.message || e)}</span>`;
   }
 }
-$('#archivo').addEventListener('change', e => recibirArchivo(e.target.files[0]));
+if ($('#archivo')) $('#archivo').addEventListener('change', e => recibirArchivo(e.target.files[0]));
 
 
 /* =========================================================================

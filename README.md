@@ -9,21 +9,23 @@ combustible y kilometraje: contestas cinco preguntas, das *Generar* y baja el
 
 ## Cómo se usa
 
-1. **Abre la página.** Trae dentro una **plantilla en blanco**: el formato
-   completo —encabezados, fórmulas, bordes, configuración de impresión— sin
-   ningún dato.
-2. **Carga tu libro una vez.** En *El libro → Usar otro archivo…* eliges tu Excel
-   real. De ahí en adelante la página arranca con el tuyo: queda guardado en tu
-   navegador y **nunca sale de tu computadora**.
-3. **Contesta las cinco preguntas:** de qué mes es, en qué días hubo carga,
+1. **Abre la página.** No hay que cargar nada: el formato de la bitácora ya viene
+   dentro.
+2. **Contesta las cinco preguntas:** de qué mes es, en qué días hubo carga,
    cuánto costó y cuántos litros fueron, en qué kilometraje venía y en cuánto
    cerró el mes.
-4. **Generar.** Acomoda el mes, lo muestra en un calendario y descarga el Excel.
+3. **Generar.** Acomoda el mes, lo muestra en un calendario y descarga el Excel.
    Cualquier día se corrige con un clic y se vuelve a bajar.
 
-La pestaña nueva se escribe **clonando una pestaña existente**, así que conserva
-logos, firmas, bordes, tipografías y la configuración de impresión, y deja las
-fórmulas vivas. **Nada se sobrescribe:** baja un archivo nuevo a Descargas.
+La pestaña nueva se escribe **clonando el formato**, así que conserva bordes,
+tipografías, fórmulas vivas y la configuración de impresión. **Nada se
+sobrescribe:** baja un archivo nuevo a Descargas.
+
+El formato que viene dentro está **en blanco a propósito**, así que el Excel baja
+sin los datos del vehículo ni del resguardante —marca, tipo, modelo, placas,
+entidad, nombre, cargo y área— y sin logos. Esos se escriben una vez, a mano, en
+el archivo que baja; el mes siguiente los copia solo si le das *Usar como libro
+de trabajo* al terminar.
 
 ## Cómo reparte los kilómetros
 
@@ -50,7 +52,7 @@ navegador y esa computadora. **El Excel que descargas es el respaldo de verdad.*
 ## Privacidad
 
 - La página **no manda nada a ningún servidor**. Todo pasa dentro de tu
-  navegador: tu Excel se lee ahí y el archivo nuevo se escribe ahí.
+  navegador: ahí se escribe el archivo y ahí se queda hasta que lo descargas.
 - Lo único que se descarga de internet es la librería que abre los `.xlsx`
   ([JSZip](https://stuk.github.io/jszip/), desde un CDN) y las tipografías.
   Después de la primera vez funciona sin conexión.
@@ -65,9 +67,10 @@ navegador y esa computadora. **El Excel que descargas es el respaldo de verdad.*
 
 | Archivo | Para qué |
 |---|---|
-| `index.html` | La herramienta. Un solo archivo, con la plantilla en blanco dentro. |
+| `index.html` | La herramienta. Un solo archivo, con el formato en blanco dentro. |
 | `plantilla-bitacora.xlsx` | La plantilla suelta, por si la quieres abrir en Excel. Dos pestañas: 30 y 31 días. |
 
 Se armó con los scripts `hacer_plantilla.py` (saca la plantilla en blanco a
-partir de un libro real) y `hacer_publico.py` (incrusta la plantilla en la
-página y se niega a escribirla si detecta un dato que no debería salir).
+partir de un libro real) y `hacer_publico.py` (incrusta la plantilla, quita el
+bloque que pedía cargar un archivo, y se niega a escribir la página si detecta
+un dato que no debería salir).
