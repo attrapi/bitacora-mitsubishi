@@ -4,7 +4,7 @@ Una sola página que escribe la pestaña del mes en el Excel de la bitácora de
 combustible y kilometraje: contestas cinco preguntas, das *Generar* y baja el
 `.xlsx` con el mes ya puesto.
 
-**[Abrir la herramienta](https://swgarz.github.io/bitacora-mitsubishi/)** · o descarga
+**[Abrir la herramienta](https://attrapi.github.io/bitacora-mitsubishi/)** · o descarga
 `index.html` y ábrelo con doble clic: funciona igual, sin servidor.
 
 ## Cómo se usa
