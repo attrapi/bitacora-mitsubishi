@@ -1,0 +1,9 @@
+# Ningún libro con datos reales entra a este repositorio.
+# La plantilla en blanco es la única hoja de cálculo que sí va.
+*.xlsx
+*.xlsm
+*.xls
+*.pdf
+*.docx
+*.json
+!plantilla-bitacora.xlsx

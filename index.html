@@ -1,0 +1,1658 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitácora rápida</title>
+<meta name="description" content="Captura las cargas de combustible del mes y la página acomoda los viajes y escribe la pestaña nueva dentro del Excel oficial, con su formato intacto.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400..700;1,8..60,400..600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<style>
+/* ===========================================================
+   Bitácora rápida
+   Fondo blanco, acento índigo, serif de display.
+   El movimiento lo pone el navegador, sin librerías:
+     View Transitions · @starting-style · scroll-driven animations
+     <details>::details-content · popover + anchor positioning
+     :has() · container queries
+   Todo degrada solo: sin soporte, la página se usa igual.
+   =========================================================== */
+:root{
+  color-scheme: light;
+  interpolate-size: allow-keywords;
+
+  --blanco:#ffffff;
+  --papel:#ffffff;
+  --papel-2:#f7f7fb;
+  --papel-3:#f0f0f7;
+  --tinta:#0b0b12;
+  --tinta-2:#5c5c70;
+  --tinta-3:#9b9bb0;
+  --linea:#ebebf3;
+  --linea-fuerte:#d9d9e6;
+  --acento:#4338ca;
+  --acento-2:#6d61ea;
+  --acento-tinta:#ffffff;
+  --acento-suave:#eef0ff;
+  --acento-borde:#c9cbfb;
+  --ok:#0f7a46; --ok-fondo:#e7f6ee;
+  --avi:#9a5b06; --avi-fondo:#fdf2e3;
+  --mal:#b32424; --mal-fondo:#fdecec;
+  --r:18px; --r-m:12px; --r-s:8px;
+  --serif:'Source Serif 4','Source Serif Pro',Georgia,'Times New Roman',serif;
+  --sans:'Inter','Segoe UI',system-ui,sans-serif;
+  --curva:cubic-bezier(.22,1,.36,1);
+  --sombra:0 1px 2px rgba(11,11,18,.05);
+  --sombra-alta:0 24px 60px -28px rgba(11,11,18,.4), 0 4px 14px -8px rgba(11,11,18,.18);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:var(--blanco); color:var(--tinta);
+  font-family:var(--sans); font-size:15px; line-height:1.55;
+  -webkit-font-smoothing:antialiased; font-variant-numeric:tabular-nums;
+}
+h1,h2,h3{margin:0; font-weight:600; letter-spacing:-.02em; text-wrap:balance}
+button,input,select,textarea{font:inherit; color:inherit}
+:focus-visible{outline:2px solid var(--acento); outline-offset:2px; border-radius:6px}
+.serif{font-family:var(--serif); font-weight:600; letter-spacing:-.006em}
+.sr{position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap}
+
+/* ---------------- riel de pasos ---------------- */
+.riel{
+  position:sticky; top:0; z-index:50;
+  background:color-mix(in srgb, var(--blanco) 86%, transparent);
+  -webkit-backdrop-filter:blur(16px) saturate(160%); backdrop-filter:blur(16px) saturate(160%);
+  border-bottom:1px solid var(--linea);
+}
+.riel-in{max-width:1180px; margin:0 auto; padding:12px 26px; display:flex; align-items:center; gap:22px; flex-wrap:wrap}
+.logo{display:flex; align-items:baseline; gap:10px; margin-right:auto}
+.logo b{font-family:var(--serif); font-weight:600; font-size:20px; letter-spacing:-.008em}
+.logo i{font-style:normal; font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--tinta-3); font-weight:600}
+.pasos{display:flex; align-items:center; gap:4px; flex-wrap:wrap}
+.paso{
+  display:inline-flex; align-items:center; gap:8px; padding:6px 13px 6px 8px;
+  border:1px solid transparent; border-radius:999px; background:transparent;
+  cursor:pointer; font-size:13.5px; font-weight:500; color:var(--tinta-3);
+  transition:color .2s, background .2s, border-color .2s;
+}
+.paso .n{
+  width:21px; height:21px; border-radius:50%; flex:none; display:grid; place-items:center;
+  font-size:11px; font-weight:700; background:var(--papel-3); color:var(--tinta-3);
+  transition:background .2s, color .2s, scale .25s var(--curva);
+}
+.paso:hover:not(:disabled){color:var(--tinta)}
+.paso[aria-current="step"]{color:var(--tinta); background:var(--acento-suave); border-color:var(--acento-borde)}
+.paso[aria-current="step"] .n{background:var(--acento); color:var(--acento-tinta); scale:1.08}
+.paso[data-listo="1"] .n{background:var(--ok-fondo); color:var(--ok)}
+.paso[data-listo="1"][aria-current="step"] .n{background:var(--acento); color:var(--acento-tinta)}
+.paso:disabled{opacity:.42; cursor:not-allowed}
+.btn-hist{
+  display:inline-flex; align-items:center; gap:7px; padding:6px 13px;
+  border:1px solid var(--linea); border-radius:999px; background:var(--papel);
+  cursor:pointer; font:inherit; font-size:13px; font-weight:500; color:var(--tinta-2);
+  transition:color .2s, background .2s, border-color .2s;
+}
+.btn-hist:hover{color:var(--tinta); border-color:var(--linea-fuerte)}
+.btn-hist[data-activo="1"]{color:var(--tinta); background:var(--acento-suave); border-color:var(--acento-borde)}
+.btn-hist .cuenta{
+  min-width:18px; height:18px; padding:0 5px; border-radius:999px; display:grid; place-items:center;
+  background:var(--papel-3); color:var(--tinta-3); font-size:10.5px; font-weight:700;
+}
+.btn-hist[data-activo="1"] .cuenta{background:var(--acento); color:var(--acento-tinta)}
+.sub-h{
+  font-size:10.5px; letter-spacing:.11em; text-transform:uppercase; color:var(--tinta-3);
+  font-weight:700; margin:30px 0 12px; padding-bottom:8px; border-bottom:1px solid var(--linea);
+}
+.sub-h:first-of-type{margin-top:22px}
+.riel .hilo{position:absolute; inset:auto 0 -1px 0; height:2px; background:var(--acento); transform-origin:left; transition:scale .45s var(--curva)}
+
+/* ---------------- envoltura ---------------- */
+main{max-width:1180px; margin:0 auto; padding:0 26px 120px}
+.vista{padding-top:36px}
+.vista[hidden]{display:none}
+.titulo{display:flex; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:6px}
+.titulo h2{font-family:var(--serif); font-weight:600; font-size:clamp(28px,4.1vw,41px); line-height:1.08; letter-spacing:-.014em}
+.titulo em{font-family:var(--serif); font-style:italic; font-weight:600; color:var(--acento)}
+.titulo .cont{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--tinta-3); font-weight:600; padding-bottom:9px}
+.lede{color:var(--tinta-2); max-width:64ch; margin:0 0 26px; font-size:15.5px}
+
+/* ---------------- tarjetas ---------------- */
+.tarjeta{
+  background:var(--papel); border:1px solid var(--linea); border-radius:var(--r);
+  padding:22px; margin-bottom:16px;
+}
+.tarjeta > h3{font-size:14.5px; margin-bottom:3px}
+.tarjeta > .pie{font-size:13px; color:var(--tinta-2); margin:0 0 16px}
+.tarjeta.quieta{padding:0; overflow:hidden}
+
+/* aparición al montarse, sin JS */
+@media (prefers-reduced-motion: no-preference){
+  .tarjeta, .tile, .dia{
+    opacity:1; translate:0 0;
+    transition:opacity .4s ease, translate .4s var(--curva), border-color .2s, background .2s;
+    transition-delay:calc(min(var(--i,0),9) * 32ms);
+  }
+  @starting-style{ .tarjeta, .tile, .dia{ opacity:0; translate:0 10px } }
+}
+
+/* ---------------- controles ---------------- */
+.campo{display:flex; flex-direction:column; gap:6px}
+.campo > span{font-size:11px; letter-spacing:.09em; text-transform:uppercase; color:var(--tinta-2); font-weight:600}
+input[type=text],input[type=number],select{
+  background:var(--papel); border:1px solid var(--linea-fuerte); border-radius:var(--r-s);
+  padding:10px 12px; width:100%; min-width:0;
+  transition:border-color .16s, box-shadow .16s, background .16s;
+}
+input[type=number]{text-align:right}
+input:hover,select:hover{border-color:var(--tinta-3)}
+input:focus,select:focus{outline:none; border-color:var(--acento); box-shadow:0 0 0 4px var(--acento-suave)}
+input:disabled{background:var(--papel-2); color:var(--tinta-2)}
+/* el campo se marca solo cuando su control no es válido — :has() */
+.campo:has(input:invalid:not(:placeholder-shown)) > span{color:var(--mal)}
+.campo:has(input:invalid:not(:placeholder-shown)) input{border-color:var(--mal)}
+.ayuda{font-size:12.3px; color:var(--tinta-3)}
+
+.btn{
+  display:inline-flex; align-items:center; justify-content:center; gap:9px;
+  background:var(--papel); border:1px solid var(--linea-fuerte); border-radius:999px;
+  padding:10px 19px; cursor:pointer; font-weight:500; font-size:14px;
+  text-decoration:none; color:inherit;
+  transition:background .16s, border-color .16s, color .16s, translate .12s, box-shadow .16s;
+}
+.btn:hover{background:var(--papel-2); border-color:var(--tinta-3)}
+.btn:active{translate:0 1px}
+.btn.fuerte{background:var(--acento); color:var(--acento-tinta); border-color:var(--acento); box-shadow:0 1px 2px rgba(67,56,202,.3)}
+.btn.fuerte:hover{background:var(--acento-2); border-color:var(--acento-2)}
+.btn.chico{padding:6px 13px; font-size:13px}
+.btn.fantasma{border-color:transparent; background:transparent; color:var(--tinta-2)}
+.btn.fantasma:hover{background:var(--papel-2); color:var(--tinta)}
+.btn:disabled{opacity:.45; cursor:not-allowed}
+.btn .flecha{transition:translate .2s var(--curva)}
+.btn:hover .flecha{translate:3px 0}
+.barra-acciones{display:flex; gap:11px; flex-wrap:wrap; align-items:center; margin-top:22px}
+.barra-acciones .der{margin-left:auto; display:flex; gap:11px; flex-wrap:wrap}
+
+/* ---------------- panel del libro ---------------- */
+details.libro > summary{background:var(--papel-2)}
+details.libro #archivo{display:none}
+details.libro label.btn{cursor:pointer}
+
+/* ---------------- tiles ---------------- */
+.tiles{display:grid; grid-template-columns:repeat(auto-fit,minmax(158px,1fr)); gap:12px}
+.tile{
+  container-type:inline-size;
+  background:var(--papel); border:1px solid var(--linea); border-radius:var(--r-m); padding:14px 15px;
+}
+.tile .et{font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--tinta-3); font-weight:600}
+.tile .vl{font-family:var(--serif); font-weight:600; font-size:28px; line-height:1.08; margin-top:5px; letter-spacing:-.01em}
+.tile .sb{font-size:12.3px; color:var(--tinta-2); margin-top:3px}
+.tile.marcada{background:var(--acento-suave); border-color:var(--acento-borde)}
+.tile.marcada .vl{color:var(--acento)}
+@container (max-width:168px){ .tile .vl{font-size:24px} }
+
+/* ---------------- elegir los días de carga ---------------- */
+.minical{display:grid; grid-template-columns:repeat(7,1fr); gap:6px; max-width:430px}
+.minical .cab{font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--tinta-3); font-weight:600; text-align:center; padding-bottom:3px}
+.minical .hueco{visibility:hidden}
+.minical button{
+  aspect-ratio:1/.92; min-height:36px; border:1px solid var(--linea); border-radius:10px;
+  background:var(--papel); font:inherit; font-size:13.5px; color:var(--tinta-2); cursor:pointer;
+  transition:background .16s, border-color .16s, color .16s, scale .18s var(--curva);
+}
+.minical button:hover{border-color:var(--acento-borde); background:var(--acento-suave)}
+.minical button.finde{background:var(--papel-2); color:var(--tinta-3)}
+.minical button[aria-pressed="true"]{background:var(--acento); border-color:var(--acento); color:#fff; font-weight:600}
+@media (prefers-reduced-motion: no-preference){ .minical button[aria-pressed="true"]{scale:1.04} }
+
+/* ---------------- cargas ---------------- */
+.vacio{color:var(--tinta-3); font-size:13.5px; border:1px dashed var(--linea-fuerte); border-radius:var(--r-m); padding:18px; text-align:center; margin:0}
+.carga .fecha{text-align:center; padding-bottom:5px}
+.carga .fecha b{font-family:var(--serif); font-weight:600; font-size:23px; line-height:1; display:block; color:var(--tinta)}
+.cargas{display:flex; flex-direction:column; gap:9px}
+.carga{
+  display:grid; gap:10px; align-items:end;
+  grid-template-columns:76px 1fr 1fr 92px 36px;
+  padding:11px 12px; border:1px solid var(--linea); border-radius:var(--r-m); background:var(--papel);
+  transition:border-color .16s, background .16s;
+}
+.carga:has(input:focus){border-color:var(--acento-borde); background:var(--acento-suave)}
+.carga .et{font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--tinta-3); font-weight:600; display:block; margin-bottom:4px}
+.carga .calc{font-size:13.5px; color:var(--tinta-2); text-align:right; padding-bottom:10px; white-space:nowrap}
+.carga .calc b{color:var(--tinta); font-weight:600}
+.carga .dow{display:block; font-size:11px; color:var(--tinta-3); margin-top:3px; text-align:center}
+.carga.finde{background:var(--papel-2)}
+.carga.finde .dow{color:var(--acento); font-weight:600}
+.quitar{
+  width:32px; height:32px; border-radius:50%; border:1px solid transparent; background:transparent;
+  color:var(--tinta-3); cursor:pointer; display:grid; place-items:center; margin-bottom:5px;
+  transition:background .16s, color .16s;
+}
+.quitar:hover{background:var(--mal-fondo); color:var(--mal)}
+@media (max-width:620px){ .carga{grid-template-columns:70px 1fr 1fr; } .carga .calc{grid-column:1/-1; text-align:left; padding:0} .quitar{position:absolute} }
+
+/* ---------------- calendario ---------------- */
+.cal-cab{display:grid; grid-template-columns:repeat(7,1fr); gap:7px; margin-bottom:7px}
+.cal-cab span{font-size:10.5px; letter-spacing:.09em; text-transform:uppercase; color:var(--tinta-3); font-weight:600; text-align:center}
+.cal{display:grid; grid-template-columns:repeat(7,1fr); gap:7px}
+.dia{
+  container-type:inline-size;
+  position:relative; min-height:92px; padding:8px 9px 9px;
+  border:1px solid var(--linea); border-radius:var(--r-m); background:var(--papel);
+  text-align:left; cursor:pointer; font:inherit; color:inherit; overflow:hidden;
+}
+.dia:hover{border-color:var(--acento-borde); background:var(--acento-suave)}
+.dia.hueco{border:none; background:transparent; cursor:default; min-height:0}
+.dia.finde{background:var(--papel-2)}
+.dia.finde:hover{background:var(--acento-suave)}
+.dia .d{font-size:12.5px; font-weight:600; color:var(--tinta-2)}
+.dia.hoyno .d{color:var(--tinta-3)}
+.dia .km{font-family:var(--serif); font-weight:600; font-size:20px; line-height:1.1; margin-top:4px; letter-spacing:-.01em}
+.dia .km.cero{color:var(--tinta-3); font-size:16px}
+.dia .chips{display:flex; gap:4px; flex-wrap:wrap; margin-top:6px}
+.vchip{
+  font-size:10px; font-weight:600; letter-spacing:.04em; padding:2px 7px; border-radius:999px;
+  background:var(--acento-suave); color:var(--acento); border:1px solid var(--acento-borde); white-space:nowrap;
+}
+.vchip.aifa{background:#eafaf4; color:#0c7a5a; border-color:#b9e8d7}
+.vchip.suelto{background:var(--papel-3); color:var(--tinta-2); border-color:var(--linea-fuerte)}
+.gota{
+  position:absolute; top:8px; right:8px; width:18px; height:18px; border-radius:50%;
+  background:var(--acento); color:#fff; display:grid; place-items:center;
+  box-shadow:0 0 0 2px var(--papel);
+}
+.dia:has(.gota){border-color:var(--acento-borde)}
+@container (max-width:104px){ .dia .km{font-size:17px} .vchip{padding:2px 5px} }
+/* revelado al entrar en pantalla */
+@supports (animation-timeline: view()){
+  @media (prefers-reduced-motion: no-preference){
+    .dia:not(.hueco){ animation:asoma linear both; animation-timeline:view(); animation-range:entry 0% entry 26%; }
+    @keyframes asoma{ from{opacity:.25; scale:.97} to{opacity:1; scale:1} }
+  }
+}
+
+/* ---------------- editor de día (popover anclado) ---------------- */
+#editor{
+  margin:0; border:1px solid var(--linea-fuerte); border-radius:var(--r);
+  box-shadow:var(--sombra-alta); padding:16px; width:min(300px,92vw); background:var(--papel);
+  position:fixed; inset:auto; left:50%; top:50%; translate:-50% -50%;
+}
+@supports (anchor-name: --x){
+  #editor{ position-anchor:--celda; position-area:block-end span-inline-end; position-try-fallbacks:flip-block, flip-inline; margin:8px 0 0; left:auto; top:auto; translate:0 0 }
+}
+#editor::backdrop{background:rgba(11,11,18,.26); -webkit-backdrop-filter:blur(2px); backdrop-filter:blur(2px)}
+@media (prefers-reduced-motion: no-preference){
+  #editor{ opacity:1; translate:0 0; transition:opacity .2s ease, translate .2s var(--curva), overlay .2s allow-discrete, display .2s allow-discrete }
+  #editor:not(:popover-open){ opacity:0; translate:0 -6px }
+  @starting-style{ #editor:popover-open{ opacity:0; translate:0 -6px } }
+  #editor::backdrop{opacity:1; transition:opacity .2s ease, overlay .2s allow-discrete, display .2s allow-discrete}
+  #editor:not(:popover-open)::backdrop{opacity:0}
+  @starting-style{ #editor:popover-open::backdrop{opacity:0} }
+}
+#editor h4{font-family:var(--serif); font-weight:600; font-size:19px; margin:0 0 2px}
+#editor .sub{font-size:12.3px; color:var(--tinta-2); margin-bottom:14px}
+.cuenta{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid var(--linea)}
+.cuenta:first-of-type{border-top:none}
+.cuenta .nom{font-size:13.5px}
+.cuenta .nom i{display:block; font-style:normal; font-size:11.5px; color:var(--tinta-3)}
+.mas-menos{display:flex; align-items:center; gap:3px}
+.mas-menos button{
+  width:27px; height:27px; border-radius:7px; border:1px solid var(--linea-fuerte); background:var(--papel);
+  cursor:pointer; display:grid; place-items:center; font-size:15px; line-height:1; color:var(--tinta-2);
+  transition:background .14s, border-color .14s, color .14s;
+}
+.mas-menos button:hover{background:var(--acento-suave); border-color:var(--acento-borde); color:var(--acento)}
+.mas-menos span{min-width:22px; text-align:center; font-weight:600; font-size:14px}
+
+/* ---------------- avisos ---------------- */
+.avisos{display:flex; flex-direction:column; gap:8px; margin-bottom:16px}
+.aviso{
+  display:flex; gap:11px; align-items:flex-start; padding:12px 14px;
+  border:1px solid var(--linea); border-radius:var(--r-m); background:var(--papel); font-size:13.8px;
+}
+.aviso .pt{width:7px; height:7px; border-radius:50%; flex:none; margin-top:7px; background:var(--tinta-3)}
+.aviso b{display:block; font-weight:600; margin-bottom:1px}
+.aviso span{color:var(--tinta-2)}
+.aviso.ok{background:var(--ok-fondo); border-color:#c9e8d8} .aviso.ok .pt{background:var(--ok)}
+.aviso.avi{background:var(--avi-fondo); border-color:#f2ddbb} .aviso.avi .pt{background:var(--avi)}
+.aviso.mal{background:var(--mal-fondo); border-color:#f3cccc} .aviso.mal .pt{background:var(--mal)}
+
+/* ---------------- tabla ---------------- */
+.scroll-x{overflow-x:auto; scrollbar-width:thin}
+table{border-collapse:collapse; width:100%; font-size:13.3px}
+th,td{padding:8px 12px; text-align:right; border-bottom:1px solid var(--linea); white-space:nowrap}
+th{font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:var(--tinta-3); font-weight:600; background:var(--papel); position:sticky; top:0; z-index:1}
+th.izq,td.izq{text-align:left; white-space:normal}
+tbody tr:hover{background:var(--papel-2)}
+tbody tr.findes{background:var(--papel-2)}
+tfoot td{font-weight:600; background:var(--papel-2); border-top:1px solid var(--linea-fuerte); border-bottom:none}
+
+/* ---------------- acordeón ---------------- */
+details.acor{border:1px solid var(--linea); border-radius:var(--r); background:var(--papel); margin-bottom:16px; overflow:hidden}
+details.acor > summary{
+  cursor:pointer; list-style:none; -webkit-user-select:none; user-select:none;
+  display:flex; align-items:center; gap:11px; padding:15px 20px; font-weight:600; font-size:14px;
+  transition:background .16s;
+}
+details.acor > summary::-webkit-details-marker{display:none}
+details.acor > summary:hover{background:var(--papel-2)}
+details.acor > summary::before{
+  content:''; width:7px; height:7px; flex:none;
+  border-right:2px solid var(--tinta-3); border-bottom:2px solid var(--tinta-3);
+  rotate:-45deg; transition:rotate .25s var(--curva), border-color .16s;
+}
+details.acor[open] > summary::before{rotate:45deg; border-color:var(--acento)}
+details.acor > summary .nota{margin-left:auto; font-weight:400; font-size:12.5px; color:var(--tinta-3)}
+details.acor .dentro{padding:0 20px 20px; border-top:1px solid var(--linea); padding-top:16px}
+details.acor .dentro.pegado{padding:0}
+@media (prefers-reduced-motion: no-preference){
+  details.acor::details-content{
+    block-size:0; overflow:hidden; opacity:0;
+    transition:block-size .34s var(--curva), opacity .26s ease, content-visibility .34s allow-discrete;
+  }
+  details.acor[open]::details-content{block-size:auto; opacity:1}
+}
+
+/* ---------------- reparto explicado ---------------- */
+.reparto{display:flex; flex-direction:column; gap:0}
+.paso-r{display:grid; grid-template-columns:30px 1fr auto; gap:13px; align-items:baseline; padding:11px 0; border-top:1px solid var(--linea)}
+.paso-r:first-child{border-top:none}
+.paso-r .n{
+  width:24px; height:24px; border-radius:50%; background:var(--papel-3); color:var(--tinta-2);
+  display:grid; place-items:center; font-size:11px; font-weight:700; translate:0 3px;
+}
+.paso-r .txt{font-size:13.6px; color:var(--tinta-2)}
+.paso-r .txt b{color:var(--tinta); font-weight:600}
+.paso-r .res{font-size:13px; color:var(--tinta-3); white-space:nowrap}
+
+/* ---------------- View Transitions ---------------- */
+@media (prefers-reduced-motion: no-preference){
+  ::view-transition-old(root),::view-transition-new(root){animation:none}
+  ::view-transition-old(lienzo){animation:vtSale .16s ease both}
+  ::view-transition-new(lienzo){animation:vtEntra .3s var(--curva) both}
+  @keyframes vtSale{to{opacity:0; translate:0 -10px}}
+  @keyframes vtEntra{from{opacity:0; translate:0 14px}}
+}
+#lienzo{view-transition-name:lienzo}
+
+.preguntas{list-style:none; margin:0 0 4px; padding:0}
+.preg{display:grid; grid-template-columns:34px 1fr; gap:16px; padding:22px 0; border-top:1px solid var(--linea)}
+.preg:first-child{border-top:none; padding-top:2px}
+.preg .num{
+  width:30px; height:30px; border-radius:50%; background:var(--papel-3); color:var(--tinta-3);
+  display:grid; place-items:center; font-size:12.5px; font-weight:700; translate:0 3px;
+  transition:background .25s var(--curva), color .25s;
+}
+.preg[data-listo="1"] .num{background:var(--acento); color:var(--acento-tinta)}
+.preg h3{font-size:17.5px; letter-spacing:-.025em}
+.preg h3 em{font-style:normal; color:var(--acento)}
+.preg .pie{font-size:13px; color:var(--tinta-2); margin:3px 0 14px; max-width:60ch}
+.fila-campos{display:flex; gap:12px; flex-wrap:wrap; align-items:flex-start}
+.fila-campos .campo{min-width:140px; flex:0 1 auto}
+.fila-campos .campo.ancho{min-width:210px}
+.generar{
+  display:flex; gap:20px; align-items:center; flex-wrap:wrap; margin-top:10px;
+  padding:20px 22px; border:1px solid var(--linea); border-radius:var(--r); background:var(--papel-2);
+}
+.generar .cifras{display:flex; gap:26px; flex-wrap:wrap; margin-right:auto}
+.generar .cifra .et{font-size:10.5px; letter-spacing:.1em; text-transform:uppercase; color:var(--tinta-3); font-weight:600}
+.generar .cifra .vl{font-family:var(--serif); font-weight:600; font-size:26px; line-height:1.1}
+.generar .cifra .sb{font-size:12.3px; color:var(--tinta-2)}
+.btn.grande{padding:15px 34px; font-size:16.5px; font-weight:600; border-radius:14px}
+.btn.grande .flecha{font-size:15px}
+.cargando{display:inline-block; width:14px; height:14px; border-radius:50%; border:2px solid currentColor; border-top-color:transparent; animation:gira .7s linear infinite}
+@keyframes gira{to{rotate:1turn}}
+@media (prefers-reduced-motion: reduce){ .cargando{animation:none} }
+footer{max-width:1180px; margin:0 auto; padding:0 26px 60px; color:var(--tinta-3); font-size:12.5px}
+</style>
+</head>
+<body>
+
+<div class="riel">
+  <div class="riel-in">
+    <div class="logo"><b>Bitácora rápida</b><i>ATTRAPI</i></div>
+    <nav class="pasos" aria-label="Pasos">
+      <button class="paso" id="b1" data-paso="1" aria-current="step"><span class="n">1</span>Las preguntas</button>
+      <button class="paso" id="b2" data-paso="2" disabled><span class="n">2</span>El reporte</button>
+    </nav>
+    <button class="btn-hist" id="btnHistorial" type="button" data-activo="0" aria-label="Ver el historial">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/><path d="M12 7v5l3.2 1.9"/>
+      </svg>
+      Historial <span class="cuenta" id="cuentaHist">0</span>
+    </button>
+  </div>
+  <div class="hilo" id="hilo" style="scale:.5 1" aria-hidden="true"></div>
+</div>
+
+<main id="lienzo">
+
+<!-- ============================ PASO 1 · LAS PREGUNTAS ============================ -->
+<section class="vista" id="v1">
+  <div class="titulo">
+    <h2 class="serif">Los <em>datos</em> del mes</h2>
+    <span class="cont">Paso 1 de 2</span>
+  </div>
+  <p class="lede">El Excel oficial ya viene dentro de esta página: no hay que soltar nada. Contesta
+    las cinco preguntas y la página arma el mes completo y escribe la pestaña nueva.</p>
+
+  <details class="acor libro" id="panelLibro" style="margin-bottom:18px">
+    <summary>El libro <span class="nota" id="libroNota">cargando…</span></summary>
+    <div class="dentro">
+      <div class="tiles" id="libroTiles"></div>
+      <p class="ayuda" id="libroPie" style="margin:14px 0 0"></p>
+      <div class="barra-acciones" style="margin-top:14px">
+        <button class="btn chico fantasma" id="btnOriginal" type="button">Volver al libro incluido</button>
+        <span class="der"><label class="btn chico" for="archivo">Usar otro archivo…</label></span>
+      </div>
+      <input type="file" id="archivo" accept=".xlsx" aria-label="Otro archivo de la bitácora">
+    </div>
+  </details>
+
+  <div class="tarjeta" style="--i:0; padding:24px 26px">
+    <ol class="preguntas">
+
+      <li class="preg" id="p1">
+        <div class="num">1</div>
+        <div>
+          <h3>¿De qué mes es la bitácora?</h3>
+          <p class="pie">Se propone el que sigue al último capturado en el archivo.</p>
+          <div class="fila-campos">
+            <label class="campo ancho"><span>Mes</span><select id="fMes"></select></label>
+            <label class="campo" style="min-width:110px"><span>Año</span>
+              <input type="number" id="fAnio" min="2020" max="2099" step="1"></label>
+          </div>
+        </div>
+      </li>
+
+      <li class="preg" id="p2">
+        <div class="num">2</div>
+        <div>
+          <h3>¿Qué días hubo carga?</h3>
+          <p class="pie">Da clic en los días en que se metió gasolina. Si cae en sábado o domingo,
+            ese día lleva 10 km y los viajes se van al lunes siguiente.</p>
+          <div class="minical" id="calCargas"></div>
+          <p class="ayuda" id="resumenDias" style="margin-top:11px">—</p>
+        </div>
+      </li>
+
+      <li class="preg" id="p3">
+        <div class="num">3</div>
+        <div>
+          <h3>¿Cuánto costó cada carga y cuántos litros fueron?</h3>
+          <p class="pie">Un renglón por cada día que elegiste arriba. El precio por litro sale solo.</p>
+          <div class="cargas" id="listaCargas"></div>
+          <p class="ayuda" id="resumenCargas" style="margin-top:10px">—</p>
+        </div>
+      </li>
+
+      <li class="preg" id="p4">
+        <div class="num">4</div>
+        <div>
+          <h3>¿En qué kilometraje venía?</h3>
+          <p class="pie" id="ayudaIni">Es el cierre del mes anterior.</p>
+          <div class="fila-campos">
+            <label class="campo ancho"><span>Kilometraje anterior</span>
+              <input type="number" id="fKmIni" step="1" placeholder="0"></label>
+          </div>
+        </div>
+      </li>
+
+      <li class="preg" id="p5">
+        <div class="num">5</div>
+        <div>
+          <h3>¿En cuánto cerró <em id="nomMesPreg">el mes</em>?</h3>
+          <p class="pie">El kilometraje que marca la foto del tacómetro al terminar el mes.</p>
+          <div class="fila-campos">
+            <label class="campo ancho"><span>Kilometraje final</span>
+              <input type="number" id="fKmFin" step="1" placeholder="0" required></label>
+          </div>
+        </div>
+      </li>
+
+    </ol>
+  </div>
+
+  <div class="generar">
+    <div class="cifras">
+      <div class="cifra"><div class="et">Por repartir</div><div class="vl" id="tKm">—</div><div class="sb">kilómetros del mes</div></div>
+      <div class="cifra"><div class="et">Cuota por carga</div><div class="vl" id="tCuota">—</div><div class="sb" id="tCuotaSb">—</div></div>
+    </div>
+    <div style="text-align:right">
+      <button class="btn fuerte grande" id="btnGenerar" type="button" disabled>Generar <span class="flecha">→</span></button>
+      <div class="ayuda" style="margin-top:7px">Acomoda el mes y descarga el Excel</div>
+    </div>
+  </div>
+
+  <details class="acor" style="margin-top:16px">
+    <summary>Cómo se acomodan los viajes <span class="nota">las reglas que sigue la página</span></summary>
+    <div class="dentro">
+      <div class="reparto">
+        <div class="paso-r"><span class="n">1</span><span class="txt">Los kilómetros del mes (<b>kilometraje final − anterior</b>) se parten en partes iguales, una por cada carga.</span><span class="res">cuota por carga</span></div>
+        <div class="paso-r"><span class="n">2</span><span class="txt">Si la carga cayó en <b>sábado o domingo</b>, ese día lleva solo <b>10 km</b> y los viajes se van al <b>lunes siguiente</b>.</span><span class="res">10 km</span></div>
+        <div class="paso-r"><span class="n">3</span><span class="txt">Dentro de su cuota se meten los viajes que quepan: primero <b>Querétaro, 440 km</b>; luego <b>AIFA, 80 km</b>. <b>Un solo viaje por día</b>: el siguiente se va al día hábil que sigue.</span><span class="res">440 · 80</span></div>
+        <div class="paso-r"><span class="n">4</span><span class="txt">Lo que sobra de una cuota <b>se guarda y pasa a la siguiente</b>: si dos sobrantes de 60 juntan 120, ahí ya entra un AIFA para nivelar.</span><span class="res">se acumula</span></div>
+        <div class="paso-r"><span class="n">5</span><span class="txt">Lo que quede al final se pone en <b>un solo día hábil</b>, el último del mes que no lleve viaje, como kilómetros sueltos. Así lo traen las pestañas anteriores.</span><span class="res">cierre</span></div>
+      </div>
+      <p class="ayuda" style="margin:14px 0 0">Todo lo que proponga se puede cambiar después: cada día del calendario se edita con un clic.</p>
+    </div>
+  </details>
+
+</section>
+
+<!-- ============================ PASO 2 · EL REPORTE ============================ -->
+<section class="vista" id="v2" hidden>
+  <div class="titulo">
+    <h2 class="serif">Así queda el <em>mes</em></h2>
+    <span class="cont">Paso 2 de 2</span>
+  </div>
+  <p class="lede" id="ledeAcomodo">—</p>
+
+  <div class="avisos" id="avisos"></div>
+
+  <div class="tiles" style="margin-bottom:18px" id="tilesMes"></div>
+
+  <div class="tarjeta quieta" style="--i:2">
+    <div style="padding:18px 20px 0">
+      <h3>Calendario del mes</h3>
+      <p class="pie">Clic en cualquier día para cambiar sus viajes o sus kilómetros sueltos.</p>
+    </div>
+    <div style="padding:0 20px 20px">
+      <div class="cal-cab" aria-hidden="true">
+        <span>Lun</span><span>Mar</span><span>Mié</span><span>Jue</span><span>Vie</span><span>Sáb</span><span>Dom</span>
+      </div>
+      <div class="cal" id="cal"></div>
+    </div>
+  </div>
+
+  <details class="acor">
+    <summary>Cómo repartió la cuota <span class="nota">carga por carga</span></summary>
+    <div class="dentro"><div class="reparto" id="explica"></div></div>
+  </details>
+
+  <details class="acor">
+    <summary>La hoja, tal como va a quedar <span class="nota" id="notaHoja">—</span></summary>
+    <div class="dentro pegado"><div class="scroll-x">
+      <table>
+        <thead><tr><th class="izq">Día</th><th>Inicio</th><th>Final</th><th>Recorrido</th><th>Costo</th><th>Litros</th><th class="izq">Observaciones</th></tr></thead>
+        <tbody id="tbHoja"></tbody>
+        <tfoot id="pieHoja"></tfoot>
+      </table>
+    </div></div>
+  </details>
+
+  <div class="barra-acciones">
+    <button class="btn fantasma" type="button" data-ir="1">← Corregir las cargas</button>
+    <button class="btn chico" id="btnReacomodar" type="button">Volver a acomodar</button>
+    <span class="der">
+      <button class="btn fuerte" id="btnXlsx" type="button">Descargar el Excel <span class="flecha">↓</span></button>
+    </span>
+  </div>
+  <p class="ayuda" id="estadoXlsx" style="margin-top:12px; text-align:right"></p>
+  <div class="barra-acciones" id="ofrecerLibro" hidden style="margin-top:2px">
+    <span class="ayuda">¿Quieres que el mes que sigue arranque desde este archivo?</span>
+    <span class="der"><button class="btn chico" id="btnUsarComoLibro" type="button">Usar como libro de trabajo</button></span>
+  </div>
+</section>
+
+<!-- ============================ EL HISTORIAL ============================ -->
+<section class="vista" id="vHist" hidden>
+  <div class="titulo">
+    <h2 class="serif">El <em>historial</em></h2>
+    <span class="cont"><button class="btn chico fantasma" id="cerrarHist" type="button">← Volver</button></span>
+  </div>
+  <p class="lede">Cada mes que generas aquí queda guardado con su Excel, para volver a consultarlo
+    o a descargarlo. Abajo, los meses que ya venían dentro del libro.</p>
+
+  <div class="barra-acciones" style="margin-top:6px">
+    <button class="btn chico fantasma" id="btnVaciarHist" type="button">Vaciar el historial</button>
+    <span class="der"><button class="btn chico fantasma" id="btnLibroBase" type="button">Volver al libro incluido</button></span>
+  </div>
+
+  <h3 class="sub-h">Generados en esta computadora</h3>
+  <div id="listaHist"></div>
+
+  <h3 class="sub-h">Meses que trae el libro</h3>
+  <div id="tablaLibro"></div>
+
+  <p class="ayuda" style="margin-top:20px">El historial vive en este navegador, en esta computadora.
+    Si limpias los datos del navegador o entras desde otro equipo, no estará: el Excel que descargas
+    es el respaldo de verdad.</p>
+</section>
+
+</main>
+
+<div id="editor" popover>
+  <h4 class="serif" id="edTitulo">—</h4>
+  <div class="sub" id="edSub">—</div>
+  <div id="edCuentas"></div>
+  <label class="campo" style="margin-top:12px"><span>Kilómetros sueltos</span>
+    <input type="number" id="edExtra" step="1" min="0" placeholder="0"></label>
+  <label class="campo" style="margin-top:10px"><span>Observaciones</span>
+    <input type="text" id="edObs" placeholder="—"></label>
+  <div class="barra-acciones" style="margin-top:14px">
+    <button class="btn chico fantasma" type="button" popovertarget="editor" popovertargetaction="hide">Cerrar</button>
+    <span class="der"><b id="edTotal" style="font-family:var(--serif); font-weight:600; font-size:21px">0 km</b></span>
+  </div>
+</div>
+
+<footer>
+  El número de la tarjeta de combustible no se captura aquí a propósito: es un dato de medio de pago. Va solo en el oficio.
+  · El libro viene dentro de esta página y todo se procesa en tu navegador: nada se sube a ningún lado.
+</footer>
+
+<script>
+'use strict';
+/* =========================================================================
+   1 · Utilidades
+   ========================================================================= */
+const $ = s => document.querySelector(s);
+const MESES = ['','Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+const DOW = ['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const RUTAS = { QRO:{nom:'Querétaro', km:440, corto:'QRO'}, AIFA:{nom:'AIFA', km:80, corto:'AIFA'} };
+const KM_CARGA = 10;              // kilómetros del día en que se cargó en fin de semana
+const MAX_VIAJES_DIA = 1;      // un viaje por día, como en los meses anteriores
+
+const nf  = (v,d=0) => (v==null||!isFinite(v)) ? '—' : Number(v).toLocaleString('es-MX',{minimumFractionDigits:d,maximumFractionDigits:d});
+const din = (v,d=2) => (v==null||!isFinite(v)) ? '—' : '$'+nf(v,d);
+const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const diasDelMes = (a,m) => new Date(a, m, 0).getDate();
+const dow = (a,m,d) => new Date(a, m-1, d).getDay();      // 0 domingo … 6 sábado
+const finde = n => n === 0 || n === 6;
+const num = v => { const f = parseFloat(v); return isFinite(f) ? f : null; };
+
+function conTransicion(cambio){
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || reduce){ cambio(); return; }
+  const t = document.startViewTransition(cambio);
+  t.ready.catch(()=>{}); t.finished.catch(()=>{}); t.updateCallbackDone.catch(()=>{});
+}
+
+/* =========================================================================
+   2 · Estado
+   ========================================================================= */
+const S = {
+  libro: null,          // {nombre, b64, hojas:[...], ultima:{...}}
+  mes: null,            // {anio, mes, kmIni, kmFin}
+  cargas: [],           // [{id, dia, litros, monto}]
+  dias: [],             // [{d, dw, viajes:[], extra, obs, manual}]
+  pasosReparto: [],
+  ultimoGenerado: null,
+  paso: 1
+};
+let idc = 1;
+const LLAVE = 'bitacora-rapida-libro';
+
+/* =========================================================================
+   3 · Navegación entre pasos
+   ========================================================================= */
+function irA(p){
+  if (p === S.paso && $('#vHist').hidden) return;
+  conTransicion(() => {
+    S.paso = p;
+    $('#vHist').hidden = true;
+    $('#btnHistorial').dataset.activo = '0';
+    for (const i of [1,2]){
+      $('#v'+i).hidden = (i !== p);
+      const b = $('#b'+i);
+      if (p === i) b.setAttribute('aria-current','step'); else b.removeAttribute('aria-current');
+    }
+    $('#hilo').style.scale = (p/2) + ' 1';
+    window.scrollTo({top:0, behavior:'instant'});
+  });
+}
+for (const i of [1,2]) $('#b'+i).addEventListener('click', () => { if (!$('#b'+i).disabled) irA(i); });
+document.querySelectorAll('[data-ir]').forEach(b => b.addEventListener('click', () => irA(+b.dataset.ir)));
+const habilitar = (n, listo) => { const b = $('#b'+n); b.disabled = false; if (listo) b.dataset.listo = '1'; };
+
+/* =========================================================================
+   4 · Leer el libro oficial
+   ========================================================================= */
+const FILA1 = 22;                                   // fila del día 1 en el formato
+const COL = {dia:'A', ini:'B', fin:'D', monto:'H', litros:'J', obs:'O'};
+
+const colNum = c => [...c].reduce((a,ch) => a*26 + (ch.charCodeAt(0)-64), 0);
+const escXml = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const desXml = s => String(s).replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+const reCelda = ref => new RegExp('<c r="'+ref+'"((?:\\s+[A-Za-z:]+="[^"]*")*)\\s*(?:/>|>([\\s\\S]*?)</c>)');
+
+function sharedStrings(xml){
+  if (!xml) return [];
+  return [...xml.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m =>
+    [...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(t => desXml(t[1])).join(''));
+}
+function valorCelda(xml, ref, sst){
+  const m = xml.match(reCelda(ref));
+  if (!m) return null;
+  const attrs = m[1] || '', cuerpo = m[2] || '';
+  const t = (attrs.match(/\bt="([^"]*)"/) || [])[1];
+  if (t === 'inlineStr'){ const g = cuerpo.match(/<t[^>]*>([\s\S]*?)<\/t>/); return g ? desXml(g[1]) : null; }
+  const v = cuerpo.match(/<v>([\s\S]*?)<\/v>/);
+  if (!v) return null;
+  if (t === 's') return sst[+v[1]] ?? null;
+  return desXml(v[1]);
+}
+
+async function analizarLibro(buffer, nombre){
+  const zip = await JSZip.loadAsync(buffer);
+  const pide = async p => zip.file(p) ? await zip.file(p).async('string') : null;
+  const wb = await pide('xl/workbook.xml');
+  const rels = await pide('xl/_rels/workbook.xml.rels');
+  if (!wb || !rels) throw new Error('El archivo no parece un .xlsx (le falta el libro por dentro).');
+  const sst = sharedStrings(await pide('xl/sharedStrings.xml'));
+  const destinos = {};
+  for (const m of rels.matchAll(/Id="([^"]+)"[^>]*Target="((?:\/xl\/|xl\/)?worksheets\/[^"]+)"/g))
+    destinos[m[1]] = 'xl/' + m[2].replace(/^\/?xl\//,'');
+  const hojas = [];
+  for (const m of wb.matchAll(/<sheet name="([^"]+)"[^>]*r:id="([^"]+)"/g)){
+    const ruta = destinos[m[2]];
+    if (!ruta || !zip.file(ruta)) continue;
+    const xml = await zip.file(ruta).async('string');
+    let n = 0;
+    while (new RegExp('<c r="A'+(FILA1+n)+'"[^>]*>\\s*<v>'+(n+1)+'</v>').test(xml)) n++;
+    if (!n) continue;
+    const nomMes = (valorCelda(xml,'L7',sst) || '').trim();
+    const anio = num(valorCelda(xml,'P7',sst));
+    const filas = filasDeHoja(xml, sst, n);
+    const ft = FILA1 + n;                                  // la fila de TOTAL
+    const tot = {
+      rec:    num(valorCelda(xml,'F'+ft,sst)) ?? filas.reduce((a,f)=>a+(f.rec||0),0),
+      monto:  num(valorCelda(xml,'H'+ft,sst)) ?? filas.reduce((a,f)=>a+(f.monto||0),0),
+      litros: num(valorCelda(xml,'J'+ft,sst)) ?? filas.reduce((a,f)=>a+(f.litros||0),0)
+    };
+    const nomPestana = desXml(m[1]).trim();
+    const porPestana = MESES.findIndex(x => x.toLowerCase() === nomPestana.toLowerCase());
+    const porCelda   = MESES.findIndex(x => x.toLowerCase() === nomMes.toLowerCase());
+    hojas.push({
+      nombre: nomPestana, ruta, dias: n, filas, tot,
+      // la pestaña manda: el encabezado L7 a veces viene mal copiado
+      mes: porPestana > 0 ? porPestana : porCelda,
+      desfase: porPestana > 0 && porCelda > 0 && porPestana !== porCelda,
+      anio: anio, nomMes,
+      kmIni: num(valorCelda(xml,'P11',sst)), kmFin: num(valorCelda(xml,'P12',sst)),
+      veh: {marca:valorCelda(xml,'B11',sst), tipo:valorCelda(xml,'B12',sst), modelo:valorCelda(xml,'B13',sst),
+            placas:valorCelda(xml,'B14',sst), entidad:valorCelda(xml,'B15',sst)},
+      res: {nombre:valorCelda(xml,'E11',sst), cargo:valorCelda(xml,'E12',sst), area:valorCelda(xml,'E13',sst)}
+    });
+  }
+  if (!hojas.length) throw new Error('No encontré ninguna pestaña con el formato de la bitácora (día 1 en la fila 22).');
+  // una pestaña sin kilometraje, sin cargas y sin nombre de mes es formato en blanco, no un mes capturado
+  for (const h of hojas)
+    h.enBlanco = h.mes <= 0 && h.kmIni == null && h.kmFin == null
+              && !h.filas.some(f => f.ini || f.fin || f.rec || f.monto || f.litros || f.obs);
+  const enBlanco = hojas.every(h => h.enBlanco);
+  const fechadas = hojas.filter(h => h.mes > 0 && h.anio);
+  const ultima = (fechadas.length ? fechadas : hojas).reduce((a,b) =>
+    ((b.anio||0)*12 + (b.mes||0)) > ((a.anio||0)*12 + (a.mes||0)) ? b : a);
+  return {nombre, hojas, ultima, enBlanco};
+}
+
+const NOMBRE_INCRUSTADO = 'Plantilla de bitacora.xlsx';
+
+/* lee los renglones de días de una pestaña, uno por uno y sin releer toda la hoja */
+function filasDeHoja(xml, sst, n){
+  const out = [];
+  for (let i = 0; i < n; i++){
+    const f = FILA1 + i;
+    const m = xml.match(new RegExp('<row r="'+f+'"[^>]*?(?:/>|>([\\s\\S]*?)</row>)'));
+    const cuerpo = (m && m[1]) || '';
+    out.push({
+      d: i+1,
+      ini:    num(valorCelda(cuerpo,'B'+f,sst)),
+      fin:    num(valorCelda(cuerpo,'D'+f,sst)),
+      rec:    num(valorCelda(cuerpo,'F'+f,sst)),
+      monto:  num(valorCelda(cuerpo,'H'+f,sst)),
+      litros: num(valorCelda(cuerpo,'J'+f,sst)),
+      obs:    valorCelda(cuerpo,'O'+f,sst) || ''
+    });
+  }
+  return out;
+}
+
+function pintarLibro(){
+  const L = S.libro, u = L.ultima;
+  const dias = [...new Set(L.hojas.map(h => h.dias))].sort((a,b) => b-a);
+  if (L.enBlanco){ pintarLibroEnBlanco(L, dias); prepararPaso2(); actualizarCifras(); return; }
+  $('#libroNota').textContent = `${u.nomMes || u.nombre} ${u.anio || ''} · cierra en ${nf(u.kmFin)} km`;
+  $('#libroTiles').innerHTML = `
+    <div class="tile"><div class="et">Último mes capturado</div><div class="vl">${esc(u.nomMes||u.nombre)}</div><div class="sb">${u.anio||''}</div></div>
+    <div class="tile marcada"><div class="et">Cierra en</div><div class="vl">${nf(u.kmFin)}</div><div class="sb">km · arranque del mes nuevo</div></div>
+    <div class="tile"><div class="et">Vehículo</div><div class="vl" style="font-size:22px">${esc(u.veh.tipo||'—')}</div><div class="sb">${esc(u.veh.marca||'')} · ${esc(u.veh.placas||'')}</div></div>
+    <div class="tile"><div class="et">Resguardante</div><div class="vl" style="font-size:16px; line-height:1.25">${esc((u.res.nombre||'—').split(' ').slice(0,2).join(' '))}</div><div class="sb">${esc(u.res.cargo||'')}</div></div>`;
+  $('#libroPie').innerHTML = `<b>${esc(L.nombre)}</b> · ${L.hojas.length} pestaña${L.hojas.length===1?'':'s'} con el
+    formato de la bitácora, plantillas de ${dias.join(' y ')} días · ${esc(L.origen)}.
+    La pestaña nueva se escribe en una copia que baja a tus Descargas; este libro no se modifica.`;
+  prepararPaso2();
+  actualizarCifras();
+}
+
+/* el libro en blanco: trae el formato y nada más. Se dice tal cual, sin inventar meses. */
+function pintarLibroEnBlanco(L, dias){
+  $('#panelLibro').open = true;
+  $('#libroNota').textContent = `el formato en blanco · plantillas de ${dias.join(' y ')} días`;
+  $('#libroTiles').innerHTML = `
+    <div class="tile marcada"><div class="et">Este libro</div><div class="vl" style="font-size:22px">En blanco</div>
+      <div class="sb">el formato, sin ningún mes capturado</div></div>
+    <div class="tile"><div class="et">Plantillas</div><div class="vl">${dias.join(' · ')}</div><div class="sb">días</div></div>
+    <div class="tile"><div class="et">Vehículo</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>
+    <div class="tile"><div class="et">Resguardante</div><div class="vl" style="font-size:22px">—</div><div class="sb">lo trae tu libro</div></div>`;
+  $('#libroPie').innerHTML = `<b>${esc(L.nombre)}</b> · ${esc(L.origen)}.
+    Trae el formato completo —encabezados, fórmulas, bordes y la configuración de impresión— <b>sin datos</b>:
+    ni meses, ni kilometrajes, ni los datos del vehículo y del resguardante.
+    Puedes generar un mes así y llenar esos datos a mano en el Excel que baja, pero lo cómodo es
+    <b>cargar tu libro real una sola vez</b> aquí abajo, en <i>Usar otro archivo…</i>: de ahí en adelante esta página
+    arranca con el tuyo, y tu Excel nunca sale de tu navegador.`;
+}
+
+function sinLibro(mensaje){
+  $('#panelLibro').open = true;
+  $('#libroNota').textContent = 'no se pudo abrir';
+  $('#libroPie').innerHTML = `<span style="color:var(--mal)">${esc(mensaje)}</span>`;
+  $('#btnGenerar').disabled = true;
+}
+
+/* --- el libro de trabajo: el guardado, o el que viene dentro de la página --- */
+function deB64(b64){
+  const bin = atob(b64), bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+function b64Incrustado(){
+  const e = document.getElementById('libroIncrustado');
+  return e ? e.textContent.replace(/\s+/g, '') : '';
+}
+async function usarLibro(bytes, nombre, origen){
+  S.libro = await analizarLibro(bytes.buffer, nombre);
+  S.libro.bytes = bytes;
+  S.libro.origen = origen;
+  pintarLibro();
+}
+function guardarLibro(nombre, bytes){
+  try{
+    let s = ''; const paso = 0x8000;
+    for (let i = 0; i < bytes.length; i += paso) s += String.fromCharCode.apply(null, bytes.subarray(i, i+paso));
+    localStorage.setItem(LLAVE, JSON.stringify({nombre, b64: btoa(s), cuando: Date.now()}));
+    return true;
+  }catch(e){ return false; }   // si no cabe, simplemente no se guarda
+}
+
+async function usarIncrustado(){
+  const b64 = b64Incrustado();
+  if (!b64) throw new Error('A esta copia de la página le falta el libro incrustado.');
+  await usarLibro(deB64(b64), NOMBRE_INCRUSTADO, 'el libro incluido en esta página');
+}
+
+async function arrancar(){
+  let g = null;
+  try{ g = JSON.parse(localStorage.getItem(LLAVE) || 'null'); }catch(e){ g = null; }
+  if (g && g.b64){
+    const d = Math.floor((Date.now() - g.cuando) / 86400000);
+    const cuando = d === 0 ? 'de hoy' : 'de hace ' + d + ' día' + (d === 1 ? '' : 's');
+    try{
+      await usarLibro(deB64(g.b64), g.nombre, 'tu libro de trabajo guardado en este navegador, ' + cuando);
+      return;
+    }catch(e){ localStorage.removeItem(LLAVE); }
+  }
+  try{ await usarIncrustado(); }
+  catch(e){ sinLibro(e.message || String(e)); }
+}
+
+$('#btnOriginal').addEventListener('click', async () => {
+  localStorage.removeItem(LLAVE);
+  try{ await usarIncrustado(); } catch(e){ sinLibro(e.message || String(e)); }
+});
+
+async function recibirArchivo(file){
+  if (!file) return;
+  try{
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    await usarLibro(bytes, file.name, 'el archivo que elegiste');
+    guardarLibro(file.name, bytes);
+  }catch(e){
+    $('#libroPie').innerHTML = `<span style="color:var(--mal)">No pude leer «${esc(file.name)}»: ${esc(e.message || e)}</span>`;
+  }
+}
+$('#archivo').addEventListener('change', e => recibirArchivo(e.target.files[0]));
+
+
+/* =========================================================================
+   5 · Paso 2 · captura
+   ========================================================================= */
+$('#fMes').innerHTML = MESES.slice(1).map((m,i) => `<option value="${i+1}">${m}</option>`).join('');
+
+function prepararPaso2(){
+  const u = S.libro.ultima, hoy = new Date();
+  let mes, anio;
+  if (S.libro.enBlanco){                       // nada capturado: se propone el mes en curso
+    mes = hoy.getMonth()+1; anio = hoy.getFullYear();
+  }else{
+    mes = (u.mes > 0 ? u.mes : hoy.getMonth()+1) + 1; anio = u.anio || hoy.getFullYear();
+    if (mes > 12){ mes = 1; anio++; }
+  }
+  $('#fMes').value = mes;
+  $('#fAnio').value = anio;
+  $('#fKmIni').value = '';                 // a mano siempre: que no se quede el de la vez pasada
+  $('#ayudaIni').textContent = S.libro.enBlanco
+    ? 'Captúralo del tacómetro: este libro está en blanco, no trae mes anterior del que copiarlo.'
+    : `Captúralo tú. Para referencia, ${u.nomMes || u.nombre} cerró en ${nf(u.kmFin)} km.`;
+  pintarDiasCarga();
+  pintarCargas();
+}
+
+/* --- pregunta 2: el calendario donde se eligen los días con carga --- */
+function pintarDiasCarga(){
+  const a = +$('#fAnio').value, m = +$('#fMes').value, dd = diasDelMes(a,m);
+  S.cargas = S.cargas.filter(c => c.dia >= 1 && c.dia <= dd);   // si el mes se acorta
+  const primero = (dow(a,m,1) + 6) % 7;                          // lunes primero
+  let h = ['Lun','Mar','Mié','Jue','Vie','Sáb','Dom'].map(x => `<div class="cab">${x}</div>`).join('');
+  for (let i = 0; i < primero; i++) h += '<div class="hueco"></div>';
+  for (let d = 1; d <= dd; d++){
+    const dw = dow(a,m,d), puesto = S.cargas.some(c => c.dia === d);
+    h += `<button type="button" class="${finde(dw) ? 'finde' : ''}" data-d="${d}" aria-pressed="${puesto}"
+      aria-label="${d} de ${MESES[m]}, ${DOW[dw]}${finde(dw) ? ', fin de semana' : ''}">${d}</button>`;
+  }
+  $('#calCargas').innerHTML = h;
+  $('#calCargas').querySelectorAll('button').forEach(b =>
+    b.addEventListener('click', () => alternarDiaCarga(+b.dataset.d)));
+}
+
+function alternarDiaCarga(d){
+  const i = S.cargas.findIndex(c => c.dia === d);
+  if (i >= 0) S.cargas.splice(i, 1);
+  else S.cargas.push({id: idc++, dia: d, monto: null, litros: null});
+  S.cargas.sort((x,y) => x.dia - y.dia);
+  const b = $(`#calCargas button[data-d="${d}"]`);
+  if (b) b.setAttribute('aria-pressed', i >= 0 ? 'false' : 'true');
+  pintarCargas();
+}
+
+function pintarCargas(){
+  const a = +$('#fAnio').value, m = +$('#fMes').value;
+  if (!S.cargas.length){
+    $('#listaCargas').innerHTML =
+      '<p class="vacio">Elige arriba los días en que hubo carga y aquí aparece un renglón por cada uno.</p>';
+    actualizarCifras();
+    return;
+  }
+  $('#listaCargas').innerHTML = S.cargas.map((c,i) => {
+    const dw = dow(a,m,c.dia), esFinde = finde(dw);
+    const pl = (c.monto && c.litros) ? c.monto/c.litros : null;
+    return `<div class="carga${esFinde ? ' finde' : ''}" data-id="${c.id}" style="--i:${Math.min(i,9)}">
+      <div class="fecha"><b>${c.dia}</b><span class="dow">${DOW[dw]}${esFinde ? ' · 10 km' : ''}</span></div>
+      <label><span class="et">Carga $</span>
+        <input type="number" min="0" step="0.01" data-k="monto" value="${c.monto ?? ''}" placeholder="0"></label>
+      <label><span class="et">Litros</span>
+        <input type="number" min="0" step="0.01" data-k="litros" value="${c.litros ?? ''}" placeholder="0"></label>
+      <div class="calc">${pl ? '<b>'+din(pl,3)+'</b><br><span style="font-size:11.5px">por litro</span>' : '<span style="color:var(--tinta-3)">— / L</span>'}</div>
+      <button class="quitar" type="button" data-quitar="${c.id}" aria-label="Quitar la carga del día ${c.dia}">✕</button>
+    </div>`;
+  }).join('');
+  $('#listaCargas').querySelectorAll('input').forEach(inp => {
+    inp.addEventListener('input', e => {
+      const caja = e.target.closest('.carga');
+      const c = S.cargas.find(x => x.id === +caja.dataset.id);
+      c[e.target.dataset.k] = num(e.target.value);
+      pintarPrecio(caja, c);
+      actualizarCifras();
+    });
+  });
+  $('#listaCargas').querySelectorAll('[data-quitar]').forEach(b => b.addEventListener('click', () => {
+    const c = S.cargas.find(x => x.id === +b.dataset.quitar);
+    if (c) alternarDiaCarga(c.dia);
+  }));
+  actualizarCifras();
+}
+
+function pintarPrecio(caja, c){
+  const pl = (c.monto && c.litros) ? c.monto/c.litros : null;
+  caja.querySelector('.calc').innerHTML = pl
+    ? '<b>'+din(pl,3)+'</b><br><span style="font-size:11.5px">por litro</span>'
+    : '<span style="color:var(--tinta-3)">— / L</span>';
+}
+function cargasValidas(){ return S.cargas.filter(c => c.dia && c.litros > 0 && c.monto > 0); }
+
+function actualizarCifras(){
+  const a = +$('#fAnio').value, m = +$('#fMes').value, dd = diasDelMes(a,m);
+  const ini = num($('#fKmIni').value), fin = num($('#fKmFin').value);
+  const total = (ini != null && fin != null) ? fin - ini : null;
+  const v = cargasValidas();
+  const completas = S.cargas.length > 0 && v.length === S.cargas.length;
+
+  $('#nomMesPreg').textContent = MESES[m] ? MESES[m].toLowerCase() : 'el mes';
+  $('#tKm').textContent = total != null ? nf(total) : '—';
+  $('#tCuota').textContent = (total > 0 && v.length) ? nf(total/v.length) : '—';
+  $('#tCuotaSb').textContent = v.length ? `entre ${v.length} carga${v.length===1?'':'s'}` : 'falta capturar las cargas';
+  const L = v.reduce((x,c)=>x+c.litros,0), M = v.reduce((x,c)=>x+c.monto,0);
+  $('#resumenCargas').textContent = !S.cargas.length ? '—'
+    : v.length ? `${v.length} de ${S.cargas.length} capturada${S.cargas.length===1?'':'s'} · ${nf(L,2)} L · ${din(M)}`
+    : `faltan las ${S.cargas.length} carga${S.cargas.length===1?'':'s'}`;
+  $('#resumenDias').textContent = S.cargas.length
+    ? `${S.cargas.length} día${S.cargas.length===1?'':'s'} con carga: ${S.cargas.map(c => c.dia + ' ' + DOW[dow(a,m,c.dia)].toLowerCase()).join(' · ')}`
+    : 'Todavía no eliges ningún día.';
+
+  // las preguntas se van marcando conforme se contestan
+  const listo = {p1: !!(m && a), p2: S.cargas.length > 0, p3: completas, p4: ini != null, p5: total > 0};
+  for (const k in listo){ const e = $('#'+k); if (e) e.dataset.listo = listo[k] ? '1' : '0'; }
+  $('#btnGenerar').disabled = !(listo.p3 && listo.p4 && listo.p5);
+}
+['#fKmIni','#fKmFin'].forEach(sel => $(sel).addEventListener('input', actualizarCifras));
+['#fMes','#fAnio'].forEach(sel => $(sel).addEventListener('change', () => { pintarDiasCarga(); pintarCargas(); }));
+
+/* =========================================================================
+   6 · El reparto
+   ========================================================================= */
+function acomodar(){
+  const anio = +$('#fAnio').value, mes = +$('#fMes').value;
+  const kmIni = num($('#fKmIni').value), kmFin = num($('#fKmFin').value);
+  const dd = diasDelMes(anio, mes);
+  const cargas = cargasValidas().slice().sort((a,b) => a.dia - b.dia);
+  const total = kmFin - kmIni;
+
+  const dias = Array.from({length:dd}, (_,i) => ({
+    d: i+1, dw: dow(anio,mes,i+1), viajes: [], extra: 0, obs: '', manual: false
+  }));
+
+  // 1 · el día de una carga en fin de semana lleva 10 km
+  for (const c of cargas) if (finde(dias[c.dia-1].dw)) dias[c.dia-1].extra += KM_CARGA;
+
+  // 2 · una cuota por carga; lo que sobra pasa a la siguiente
+  const cuota = total / cargas.length;
+  const pasos = [];
+  let bolsa = 0;
+  const habiles = d => !finde(dias[d-1].dw);
+  const libre = d => dias[d-1].viajes.length < MAX_VIAJES_DIA;
+
+  cargas.forEach((c, i) => {
+    const esFinde = finde(dias[c.dia-1].dw);
+    const fijos = esFinde ? KM_CARGA : 0;
+    const entra = cuota + bolsa;
+    let presu = entra - fijos;
+    const viajes = [];
+    while (presu >= RUTAS.QRO.km - 1e-9){ viajes.push('QRO'); presu -= RUTAS.QRO.km; }
+    while (presu >= RUTAS.AIFA.km - 1e-9){ viajes.push('AIFA'); presu -= RUTAS.AIFA.km; }
+    bolsa = presu;
+
+    // desde cuándo se pueden poner: el lunes siguiente si cargó en fin de semana
+    let desde = c.dia;
+    if (esFinde){ desde = c.dia; while (desde <= dd && dias[desde-1].dw !== 1) desde++; }
+    const colocados = colocar(dias, viajes, desde, dd, habiles, libre);
+    pasos.push({carga:c, esFinde, fijos, entra, viajes, sobra:bolsa, desde: colocados});
+  });
+
+  // 3 · lo que quedó, en un solo día hábil al final del mes
+  const resto = Math.round(bolsa * 1e6) / 1e6;
+  const semana = diaDelCierre(dias, dd);
+  repartirResto(dias, resto, semana);
+
+  // las observaciones se dejan en blanco, como en las pestañas que ya existen;
+  // si se quiere escribir algo, es a mano desde el editor de cada día
+
+  S.mes = {anio, mes, kmIni, kmFin, total, cuota, resto, semana};
+  S.dias = dias;
+  S.pasosReparto = pasos;
+  S.cargasUsadas = cargas;
+}
+
+function colocar(dias, viajes, desde, dd, habiles, libre){
+  let d = Math.max(1, desde), puesto = null;
+  for (const v of viajes){
+    let k = d, vueltas = 0;
+    while (k <= dd && (!habiles(k) || !libre(k))){ k++; }
+    if (k > dd){                                   // ya no hay día hábil libre hacia adelante
+      k = dd;
+      while (k >= 1 && !(habiles(k) && libre(k))) k--;      // uno hábil con lugar
+      if (k < 1){ k = dd; while (k >= 1 && !habiles(k)) k--; }
+      if (k < 1) k = dd;
+    }
+    dias[k-1].viajes.push(v);
+    if (puesto === null) puesto = k;
+    d = k + 1;                                      // el que sigue, al día hábil siguiente
+  }
+  return puesto ?? desde;
+}
+
+/* el último día hábil del mes que no lleve viaje: ahí se cierra el kilometraje,
+   igual que en las pestañas anteriores (nov 30 = 191, oct 30 = 154, ago 31 = 5) */
+function diaDelCierre(dias, dd){
+  for (let d = dd; d >= 1; d--) if (!finde(dias[d-1].dw) && !dias[d-1].viajes.length) return [d];
+  for (let d = dd; d >= 1; d--) if (!finde(dias[d-1].dw)) return [d];
+  return [dd];
+}
+
+function repartirResto(dias, resto, semana){
+  if (resto <= 0 || !semana.length) return;
+  let falta = Math.round(resto);
+  semana.forEach((d,i) => {
+    const pone = (i === semana.length-1) ? falta : Math.min(Math.round(falta/semana.length), falta);
+    if (pone > 0) dias[d-1].extra += pone;
+    falta -= pone;
+  });
+}
+
+/* =========================================================================
+   7 · Paso 3 · pintar el acomodo
+   ========================================================================= */
+const kmDia = dia => dia.viajes.reduce((a,v) => a + RUTAS[v].km, 0) + (dia.extra || 0);
+
+function cadena(){
+  let km = S.mes.kmIni;
+  return S.dias.map(dia => {
+    const rec = kmDia(dia), f = {...dia, ini: km, fin: km + rec, rec};
+    km += rec; return f;
+  });
+}
+
+function pintarAcomodo(){
+  const M = S.mes, filas = cadena();
+  const recorrido = filas.reduce((a,f) => a + f.rec, 0);
+  const litros = S.cargasUsadas.reduce((a,c) => a + c.litros, 0);
+  const monto  = S.cargasUsadas.reduce((a,c) => a + c.monto, 0);
+  const kmFinal = M.kmIni + recorrido;
+  const qro = S.dias.reduce((a,d) => a + d.viajes.filter(v => v === 'QRO').length, 0);
+  const aifa = S.dias.reduce((a,d) => a + d.viajes.filter(v => v === 'AIFA').length, 0);
+  const sueltos = S.dias.reduce((a,d) => a + (d.extra||0), 0);
+
+  $('#ledeAcomodo').innerHTML =
+    `${MESES[M.mes]} ${M.anio} · ${nf(recorrido)} km repartidos en
+     <b>${qro}</b> viaje${qro===1?'':'s'} a Querétaro, <b>${aifa}</b> a AIFA y
+     <b>${nf(sueltos)} km</b> suelto${sueltos === 1 ? '' : 's'}.`;
+
+  /* --- avisos --- */
+  const av = [];
+  if (kmFinal === M.kmFin) av.push(['ok','Cuadra con el tacómetro', `El mes cierra exactamente en ${nf(M.kmFin)} km.`]);
+  else av.push(['mal','No cuadra con el tacómetro', `El acomodo cierra en ${nf(kmFinal)} y el tacómetro marca ${nf(M.kmFin)}: faltan ${nf(M.kmFin-kmFinal)} km. Ajusta algún día en el calendario.`]);
+  const rend = litros ? recorrido/litros : 0;
+  if (rend < 7 || rend > 10) av.push(['avi','Rendimiento fuera de lo normal', `${nf(rend,2)} km/L. La L200 ha dado entre 7 y 10 km/L; revisa litros o kilometraje.`]);
+  const precio = litros ? monto/litros : 0;
+  if (precio < 20 || precio > 30) av.push(['mal','Precio por litro imposible', `${din(precio,3)} por litro. Revisa los montos y los litros capturados.`]);
+  S.cargasUsadas.forEach(c => { if (c.litros > 80) av.push(['avi','Carga mayor que el tanque', `El día ${c.dia} trae ${nf(c.litros,2)} L; el tanque de la L200 es de unos 75 L.`]); });
+  const porDia = {};
+  S.cargasUsadas.forEach(c => porDia[c.dia] = (porDia[c.dia]||0)+1);
+  Object.entries(porDia).filter(([,n]) => n > 1).forEach(([d,n]) =>
+    av.push(['avi','Dos cargas el mismo día', `El día ${d} tiene ${n} cargas. Se suman en el mismo renglón de la hoja.`]));
+  $('#avisos').innerHTML = av.map(([t,b,s]) =>
+    `<div class="aviso ${t}"><span class="pt"></span><div><b>${esc(b)}</b><span>${s}</span></div></div>`).join('');
+
+  /* --- tiles --- */
+  $('#tilesMes').innerHTML = [
+    ['Recorrido', nf(recorrido)+' km', `${nf(M.kmIni)} → ${nf(kmFinal)}`, kmFinal===M.kmFin],
+    ['Litros', nf(litros,2)+' L', `${S.cargasUsadas.length} carga${S.cargasUsadas.length===1?'':'s'}`, false],
+    ['Costo', din(monto), din(precio,3)+' por litro', false],
+    ['Rendimiento', nf(rend,2), 'km por litro', false],
+    ['Sueltos del cierre', nf(M.resto)+' km', M.semana.length ? 'día '+M.semana[0] : '—', false]
+  ].map(([e,v,s,m]) => `<div class="tile${m?' marcada':''}"><div class="et">${e}</div><div class="vl">${v}</div><div class="sb">${s}</div></div>`).join('');
+
+  /* --- calendario --- */
+  const primer = dow(M.anio, M.mes, 1);
+  const huecos = (primer + 6) % 7;                 // lunes primero
+  const cargasDia = {};
+  S.cargasUsadas.forEach(c => cargasDia[c.dia] = (cargasDia[c.dia]||0)+1);
+  let html = '';
+  for (let i=0;i<huecos;i++) html += '<div class="dia hueco"></div>';
+  S.dias.forEach(dia => {
+    const km = kmDia(dia);
+    const q = dia.viajes.filter(v => v==='QRO').length, a = dia.viajes.filter(v => v==='AIFA').length;
+    const chips = [];
+    if (q) chips.push(`<span class="vchip">QRO${q>1?' ×'+q:''}</span>`);
+    if (a) chips.push(`<span class="vchip aifa">AIFA${a>1?' ×'+a:''}</span>`);
+    if (dia.extra) chips.push(`<span class="vchip suelto">+${nf(dia.extra)}</span>`);
+    html += `<button class="dia${finde(dia.dw)?' finde':''}${km?'':' hoyno'}" data-dia="${dia.d}" type="button">
+      <span class="d">${dia.d}</span>
+      ${cargasDia[dia.d] ? `<span class="gota" title="Carga de combustible"><svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M12 2.6c3.4 4 5.6 6.9 5.6 9.6a5.6 5.6 0 1 1-11.2 0c0-2.7 2.2-5.6 5.6-9.6z"/></svg><span class="sr">Carga de combustible</span></span>` : ''}
+      <div class="km${km?'':' cero'}">${km ? nf(km) : '—'}</div>
+      <div class="chips">${chips.join('')}</div>
+    </button>`;
+  });
+  $('#cal').innerHTML = html;
+  $('#cal').querySelectorAll('[data-dia]').forEach(b => b.addEventListener('click', () => abrirEditor(+b.dataset.dia, b)));
+
+  /* --- explicación del reparto --- */
+  $('#explica').innerHTML = S.pasosReparto.map((p,i) => {
+    const q = p.viajes.filter(v=>v==='QRO').length, a = p.viajes.filter(v=>v==='AIFA').length;
+    const lista = [q?`${q} × Querétaro`:'', a?`${a} × AIFA`:''].filter(Boolean).join(' + ') || 'ningún viaje';
+    return `<div class="paso-r"><span class="n">${i+1}</span>
+      <span class="txt">Carga del <b>día ${p.carga.dia}</b> (${DOW[dow(S.mes.anio,S.mes.mes,p.carga.dia)]})${p.esFinde?' · fin de semana, 10 km ese día':''}.
+        Dispone de <b>${nf(p.entra)} km</b>${p.fijos?` menos los ${p.fijos} de la carga`:''} y caben <b>${lista}</b>.
+        ${p.viajes.length?`Se ponen desde el día ${p.desde}.`:''}</span>
+      <span class="res">sobran ${nf(p.sobra)} km</span></div>`;
+  }).join('') + `<div class="paso-r"><span class="n">✓</span>
+      <span class="txt">${S.mes.resto === 1 ? 'El <b>1 km</b> que sobró se pone' : `Los <b>${nf(S.mes.resto)} km</b> que sobraron se ponen`} en el día ${S.mes.semana[0] ?? '—'}${S.mes.semana[0] ? ` (${DOW[dow(S.mes.anio, S.mes.mes, S.mes.semana[0])]})` : ''}, el último hábil del mes sin viaje.</span><span class="res">cierre del mes</span></div>`;
+
+  /* --- vista previa de la hoja --- */
+  $('#notaHoja').textContent = `${filas.length} renglones · pestaña «${MESES[M.mes]}»`;
+  $('#tbHoja').innerHTML = filas.map(f => `<tr class="${finde(f.dw)?'findes':''}">
+      <td class="izq">${f.d} <span style="color:var(--tinta-3)">${DOW[f.dw]}</span></td>
+      <td>${nf(f.ini)}</td><td>${nf(f.fin)}</td><td>${f.rec?nf(f.rec):''}</td>
+      <td>${cargaDe(f.d,'monto') ? din(cargaDe(f.d,'monto')) : ''}</td>
+      <td>${cargaDe(f.d,'litros') ? nf(cargaDe(f.d,'litros'),2) : ''}</td>
+      <td class="izq" style="color:var(--tinta-2)">${esc(f.obs)}</td></tr>`).join('');
+  $('#pieHoja').innerHTML = `<tr><td class="izq">Totales</td><td></td><td></td>
+      <td>${nf(recorrido)}</td><td>${din(monto)}</td><td>${nf(litros,2)}</td>
+      <td class="izq">${nf(rend,2)} km/L · ${din(precio,3)}/L</td></tr>`;
+}
+function cargaDe(d, k){ return S.cargasUsadas.filter(c => c.dia === d).reduce((a,c) => a + (c[k]||0), 0) || null; }
+
+$('#btnGenerar').addEventListener('click', async () => {
+  acomodar();
+  conTransicion(() => { pintarAcomodo(); });
+  habilitar(2, true);
+  $('#b1').dataset.listo = '1';
+  irA(2);
+  await new Promise(r => setTimeout(r, 300));
+  generarXlsx();
+});
+$('#btnReacomodar').addEventListener('click', () => { acomodar(); conTransicion(pintarAcomodo); });
+
+/* =========================================================================
+   8 · Editor de un día (popover anclado al propio día)
+   ========================================================================= */
+let diaEditado = null, anclaPrevia = null;
+function abrirEditor(d, boton){
+  diaEditado = d;
+  const dia = S.dias[d-1];
+  if (anclaPrevia) anclaPrevia.style.anchorName = '';
+  boton.style.anchorName = '--celda'; anclaPrevia = boton;
+  $('#edTitulo').textContent = `${d} de ${MESES[S.mes.mes]}`;
+  const c = S.cargasUsadas.filter(x => x.dia === d);
+  $('#edSub').textContent = DOW[dia.dw] + (c.length ? ` · carga de ${nf(c.reduce((a,x)=>a+x.litros,0),2)} L` : '');
+  $('#edCuentas').innerHTML = Object.entries(RUTAS).map(([k,r]) => `
+    <div class="cuenta"><div class="nom">${r.nom}<i>${r.km} km redondo</i></div>
+      <div class="mas-menos">
+        <button type="button" data-ruta="${k}" data-op="-1" aria-label="Quitar un viaje a ${r.nom}">−</button>
+        <span data-cuenta="${k}">${dia.viajes.filter(v=>v===k).length}</span>
+        <button type="button" data-ruta="${k}" data-op="1" aria-label="Agregar un viaje a ${r.nom}">+</button>
+      </div></div>`).join('');
+  $('#edExtra').value = dia.extra || '';
+  $('#edObs').value = dia.obs || '';
+  $('#edCuentas').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.ruta, op = +b.dataset.op;
+    if (op > 0) dia.viajes.push(k);
+    else { const i = dia.viajes.lastIndexOf(k); if (i >= 0) dia.viajes.splice(i,1); }
+    dia.manual = true;
+    $(`[data-cuenta="${k}"]`).textContent = dia.viajes.filter(v=>v===k).length;
+    totalEditor();
+  }));
+  totalEditor();
+  $('#editor').showPopover();
+}
+function totalEditor(){
+  const dia = S.dias[diaEditado-1];
+  $('#edTotal').textContent = nf(kmDia(dia)) + ' km';
+}
+$('#edExtra').addEventListener('input', e => { const d = S.dias[diaEditado-1]; d.extra = num(e.target.value) || 0; d.manual = true; totalEditor(); });
+$('#edObs').addEventListener('input', e => { S.dias[diaEditado-1].obs = e.target.value; });
+$('#editor').addEventListener('toggle', e => { if (e.newState === 'closed' && S.mes) pintarAcomodo(); });
+
+/* =========================================================================
+   9 · Escribir el Excel — misma receta que generar_bitacora.py,
+        pero dentro del navegador: clona una pestaña del libro real
+        para no perder logos, bordes, tipografías ni la impresión.
+   ========================================================================= */
+const fmtNum = v => { const f = Number(v); return Math.abs(f - Math.round(f)) < 1e-9 ? String(Math.round(f)) : String(Math.round(f*1e6)/1e6); };
+
+function ponerCelda(xml, ref, valor, texto){
+  const m = xml.match(reCelda(ref));
+  if (!m) return insertarCelda(xml, ref, valor, texto);
+  const attrs = (m[1] || '').replace(/\s+t="[^"]*"/g,'');
+  let nueva;
+  if (valor === null || valor === undefined || valor === '') nueva = `<c r="${ref}"${attrs}/>`;
+  else if (texto) nueva = `<c r="${ref}"${attrs} t="inlineStr"><is><t xml:space="preserve">${escXml(valor)}</t></is></c>`;
+  else nueva = `<c r="${ref}"${attrs}><v>${fmtNum(valor)}</v></c>`;
+  return xml.slice(0, m.index) + nueva + xml.slice(m.index + m[0].length);
+}
+function insertarCelda(xml, ref, valor, texto){
+  if (valor === null || valor === undefined || valor === '') return xml;
+  const col = ref.match(/^[A-Z]+/)[0], fila = ref.match(/\d+$/)[0];
+  const m = xml.match(new RegExp('<row r="'+fila+'"((?:\\s+[A-Za-z:]+="[^"]*")*)\\s*(?:/>|>([\\s\\S]*?)</row>)'));
+  if (!m) return xml;
+  const cuerpo = m[2] || '';
+  const celda = texto
+    ? `<c r="${ref}" t="inlineStr"><is><t xml:space="preserve">${escXml(valor)}</t></is></c>`
+    : `<c r="${ref}"><v>${fmtNum(valor)}</v></c>`;
+  let pos = cuerpo.length;
+  for (const c of cuerpo.matchAll(/<c r="([A-Z]+)\d+"/g)) if (colNum(c[1]) > colNum(col)){ pos = c.index; break; }
+  return xml.slice(0, m.index) + `<row r="${fila}"${m[1]||''}>${cuerpo.slice(0,pos)}${celda}${cuerpo.slice(pos)}</row>`
+       + xml.slice(m.index + m[0].length);
+}
+const limpiarCache = xml => xml.replace(/(<f[^>]*>[\s\S]*?<\/f>|<f[^>]*\/>)\s*<v>[^<]*<\/v>/g, '$1');
+/* deja la fórmula y le escribe el resultado: así la celda no se ve vacía aunque Excel no recalcule */
+function ponerCache(xml, ref, valor){
+  if (valor == null || !isFinite(valor)) return xml;
+  const m = xml.match(reCelda(ref));
+  if (!m || !m[2] || !/<f[^>]*>/.test(m[2])) return xml;
+  const cuerpo = m[2].replace(/\s*<v>[^<]*<\/v>/, '') + `<v>${fmtNum(valor)}</v>`;
+  return xml.slice(0, m.index) + `<c r="${ref}"${m[1]||''}>${cuerpo}</c>` + xml.slice(m.index + m[0].length);
+}
+function siguienteLibre(nombres, patron){ let i = 1; while (nombres.has(patron.replace('%d', i))) i++; return i; }
+
+async function generarXlsx(){
+  const est = $('#estadoXlsx');
+  est.innerHTML = '<span class="cargando"></span> Escribiendo la pestaña…';
+  try{
+    const M = S.mes, filas = cadena();
+    const zip = await JSZip.loadAsync(S.libro.bytes);
+    const txt = async p => zip.file(p) ? await zip.file(p).async('string') : null;
+    const nombres = new Set(Object.keys(zip.files));
+
+    // --- plantilla: la pestaña con los mismos días, o la más larga
+    const dd = filas.length;
+    const cands = S.libro.hojas.slice().sort((a,b) => b.dias - a.dias);
+    const plantilla = cands.find(h => h.dias === dd) || cands[0];
+    if (plantilla.dias < dd)
+      throw new Error(`La plantilla más larga tiene ${plantilla.dias} días y el mes necesita ${dd}. Duplica a mano una pestaña de 31 días en el Excel y cárgalo en «El libro → Usar otro archivo».`);
+
+    let hoja = await txt(plantilla.ruta);
+    let wb = await txt('xl/workbook.xml');
+    const nomMes = MESES[M.mes];
+    const nombreHoja = new RegExp('<sheet name="'+nomMes+'"').test(wb) ? nomMes + ' (nuevo)' : nomMes;
+
+    // --- encabezado
+    const u = S.libro.ultima;
+    hoja = ponerCelda(hoja, 'L7', nomMes, true);
+    hoja = ponerCelda(hoja, 'P7', M.anio, false);
+    const enc = [['B11',u.veh.marca],['B12',u.veh.tipo],['B14',u.veh.placas],['B15',u.veh.entidad],
+                 ['E11',u.res.nombre],['E12',u.res.cargo],['E13',u.res.area]];
+    for (const [ref,val] of enc) if (val != null && val !== '') hoja = ponerCelda(hoja, ref, val, true);
+    if (u.veh.modelo != null && u.veh.modelo !== '')
+      hoja = ponerCelda(hoja, 'B13', num(u.veh.modelo) ?? u.veh.modelo, num(u.veh.modelo) === null);
+    hoja = ponerCelda(hoja, 'P11', M.kmIni, false);
+    hoja = ponerCelda(hoja, 'P12', filas[filas.length-1].fin, false);
+
+    // --- los días
+    for (let i = 0; i < plantilla.dias; i++){
+      const fila = FILA1 + i;
+      if (i < dd){
+        const f = filas[i];
+        const monto = cargaDe(f.d,'monto'), litros = cargaDe(f.d,'litros');
+        hoja = ponerCelda(hoja, COL.dia + fila, f.d, false);
+        hoja = ponerCelda(hoja, COL.ini + fila, f.ini, false);
+        hoja = ponerCelda(hoja, COL.fin + fila, f.fin, false);
+        hoja = ponerCelda(hoja, COL.monto + fila, monto ? Math.round(monto*100)/100 : null, false);
+        hoja = ponerCelda(hoja, COL.litros + fila, litros ? Math.round(litros*1000)/1000 : null, false);
+        hoja = ponerCelda(hoja, COL.obs + fila, f.obs || null, !!f.obs);
+        hoja = ponerCelda(hoja, 'F' + fila, f.rec || null, false);   // número, como en los meses anteriores
+      }else{
+        for (const col of [...Object.values(COL), 'F']) hoja = ponerCelda(hoja, col + fila, null, false);
+      }
+    }
+    hoja = limpiarCache(hoja);
+
+    // --- la fila de TOTAL: fórmula intacta, con el resultado ya escrito
+    const fTot = FILA1 + dd;
+    const totRec    = filas.reduce((a,f) => a + f.rec, 0);
+    const totMonto  = Math.round(S.cargasUsadas.reduce((a,c) => a + c.monto, 0) * 100) / 100;
+    const totLitros = Math.round(S.cargasUsadas.reduce((a,c) => a + c.litros, 0) * 1000) / 1000;
+    hoja = ponerCache(hoja, 'F' + fTot, totRec);
+    hoja = ponerCache(hoja, 'H' + fTot, totMonto);
+    hoja = ponerCache(hoja, 'J' + fTot, totLitros);
+
+    // --- partes nuevas del paquete
+    const nHoja = siguienteLibre(nombres, 'xl/worksheets/sheet%d.xml');
+    const rutaNueva = 'xl/worksheets/sheet' + nHoja + '.xml';
+    const nuevas = {};
+    nuevas[rutaNueva] = hoja;
+
+    const base = plantilla.ruta.split('/').pop();
+    const relsPlant = 'xl/worksheets/_rels/' + base + '.rels';
+    const copiasBin = {};
+    if (zip.file(relsPlant)){
+      let rp = await txt(relsPlant);
+      const md = rp.match(/Target="\.\.\/drawings\/(drawing\d+)\.xml"/);
+      if (md){                                   // el dibujo (logos y firmas) no se comparte: se duplica
+        const viejo = md[1];
+        const nd = siguienteLibre(nombres, 'xl/drawings/drawing%d.xml');
+        const nuevo = 'drawing' + nd;
+        nuevas['xl/drawings/' + nuevo + '.xml'] = await txt('xl/drawings/' + viejo + '.xml');
+        const rd = 'xl/drawings/_rels/' + viejo + '.xml.rels';
+        if (zip.file(rd)) nuevas['xl/drawings/_rels/' + nuevo + '.xml.rels'] = await txt(rd);
+        rp = rp.split('../drawings/' + viejo + '.xml').join('../drawings/' + nuevo + '.xml');
+        nombres.add('xl/drawings/' + nuevo + '.xml');
+      }
+      nuevas['xl/worksheets/_rels/sheet' + nHoja + '.xml.rels'] = rp;
+    }
+
+    // --- registrar la pestaña
+    let relsWb = await txt('xl/_rels/workbook.xml.rels');
+    const usados = new Set([...relsWb.matchAll(/Id="rId(\d+)"/g)].map(m => m[1]));
+    let nRid = 1; while (usados.has(String(nRid))) nRid++;
+    const rid = 'rId' + nRid;
+    relsWb = relsWb.replace('</Relationships>',
+      `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${nHoja}.xml"/></Relationships>`);
+    relsWb = relsWb.replace(/<Relationship[^>]*calcChain[^>]*\/>/g, '');
+
+    const ids = [...wb.matchAll(/sheetId="(\d+)"/g)].map(m => +m[1]);
+    const nuevoId = (ids.length ? Math.max(...ids) : 0) + 1;
+    wb = wb.replace('<sheets>', `<sheets><sheet name="${escXml(nombreHoja)}" sheetId="${nuevoId}" r:id="${rid}"/>`);
+    wb = /<calcPr/.test(wb)
+      ? wb.replace(/<calcPr[^>]*\/>/, '<calcPr calcId="0" fullCalcOnLoad="1"/>')
+      : wb.replace('</workbook>', '<calcPr calcId="0" fullCalcOnLoad="1"/></workbook>');
+
+    let ct = await txt('[Content_Types].xml');
+    ct = ct.replace('</Types>',
+      `<Override PartName="/${rutaNueva}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>`);
+    for (const p of Object.keys(nuevas)) if (p.startsWith('xl/drawings/drawing'))
+      ct = ct.replace('</Types>', `<Override PartName="/${p}" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`);
+    ct = ct.replace(/<Override PartName="\/xl\/calcChain\.xml"[^>]*\/>/g, '');
+
+    nuevas['xl/workbook.xml'] = wb;
+    nuevas['xl/_rels/workbook.xml.rels'] = relsWb;
+    nuevas['[Content_Types].xml'] = ct;
+
+    // --- armar el archivo de salida
+    const salida = new JSZip();
+    for (const ruta of Object.keys(zip.files)){
+      const f = zip.files[ruta];
+      if (f.dir || ruta === 'xl/calcChain.xml') continue;
+      const sinCarpetas = {createFolders:false};
+      if (nuevas[ruta] !== undefined) salida.file(ruta, nuevas[ruta], sinCarpetas);
+      else salida.file(ruta, await f.async('uint8array'), sinCarpetas);
+    }
+    for (const [ruta,contenido] of Object.entries(nuevas))
+      if (!zip.files[ruta]) salida.file(ruta, contenido, {createFolders:false});
+
+    const bytes = await salida.generateAsync({type:'uint8array', compression:'DEFLATE'});
+    const nombreSalida = `Bitacora_ATTRAPI_${nomMes}_${M.anio}.xlsx`;
+    const blobSalida = new Blob([bytes], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    bajar(blobSalida, nombreSalida);
+    S.ultimoGenerado = {nombre: nombreSalida, bytes};
+
+    // --- al historial, con su archivo: un renglón por mes, se reemplaza si lo vuelves a generar
+    await guardarMes({
+      id: `${M.anio}-${String(M.mes).padStart(2,'0')}`,
+      ts: Date.now(), anio: M.anio, mes: M.mes, nomMes, archivo: nombreSalida,
+      kmIni: M.kmIni, kmFin: filas[filas.length-1].fin,
+      rec: totRec, monto: totMonto, litros: totLitros,
+      cargas: S.cargasUsadas.map(c => ({dia:c.dia, monto:c.monto, litros:c.litros})),
+      filas: filas.map(f => ({d:f.d, ini:f.ini, fin:f.fin, rec:f.rec,
+        monto: cargaDe(f.d,'monto'), litros: cargaDe(f.d,'litros'), obs: f.obs || ''})),
+      blob: blobSalida
+    });
+    refrescarCuenta();
+    est.innerHTML = `Listo: pestaña «${esc(nombreHoja)}» agregada a partir de «${esc(plantilla.nombre)}», y
+      <b>${esc(nombreSalida)}</b> bajó a tus Descargas. Ábrelo en Excel y los totales se recalculan solos.
+      Quedó también en el <b>historial</b>, arriba.` + (S.libro.enBlanco ? `<br><br>
+      <b>Un pendiente:</b> el libro está en blanco, así que la pestaña bajó <b>sin los datos del vehículo ni del
+      resguardante</b> (marca, tipo, modelo, placas, entidad, nombre, cargo y área). Escríbelos una vez en el Excel
+      que acaba de bajar y luego dale <i>Usar como libro de trabajo</i>: el mes siguiente ya los copia solo.` : '');
+    const bu = $('#btnUsarComoLibro');
+    bu.disabled = false; bu.textContent = 'Usar como libro de trabajo';
+    $('#ofrecerLibro').hidden = false;
+  }catch(e){
+    est.innerHTML = `<span style="color:var(--mal)">No se pudo escribir el Excel: ${esc(e.message || e)}</span>`;
+  }
+}
+function bajar(blob, nombre){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nombre;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+$('#btnXlsx').addEventListener('click', generarXlsx);
+
+
+/* =========================================================================
+   9 bis · El historial: cada mes generado, con su Excel, en este navegador
+   ========================================================================= */
+const BD = 'bitacora-rapida', TIENDA = 'meses';
+
+function abrirBD(){
+  return new Promise((ok, mal) => {
+    const r = indexedDB.open(BD, 1);
+    r.onupgradeneeded = () => {
+      const db = r.result;
+      if (!db.objectStoreNames.contains(TIENDA)) db.createObjectStore(TIENDA, {keyPath:'id'});
+    };
+    r.onsuccess = () => ok(r.result);
+    r.onerror   = () => mal(r.error);
+  });
+}
+async function conBD(modo, fn){
+  const db = await abrirBD();
+  try{
+    return await new Promise((ok, mal) => {
+      const tx = db.transaction(TIENDA, modo);
+      const pet = fn(tx.objectStore(TIENDA));
+      tx.oncomplete = () => ok(pet && pet.result);
+      tx.onerror    = () => mal(tx.error);
+      tx.onabort    = () => mal(tx.error);
+    });
+  } finally { db.close(); }
+}
+const guardarMes  = reg => conBD('readwrite', s => s.put(reg)).catch(() => null);
+const borrarMes   = id  => conBD('readwrite', s => s.delete(id)).catch(() => null);
+const leerMeses   = ()  => conBD('readonly',  s => s.getAll())
+  .then(r => (r || []).sort((a,b) => (b.anio*12 + b.mes) - (a.anio*12 + a.mes) || b.ts - a.ts))
+  .catch(() => []);
+
+const fechaCorta = ts => new Date(ts).toLocaleDateString('es-MX', {day:'numeric', month:'short', year:'numeric'});
+
+async function refrescarCuenta(){
+  const n = (await leerMeses()).length;
+  $('#cuentaHist').textContent = n;
+}
+
+/* la tabla de días, igual para un mes generado aquí y para uno del libro */
+function tablaDias(filas){
+  const hay = filas.filter(f => f.rec || f.monto || f.litros || f.obs);
+  if (!hay.length) return '<p class="ayuda">Esa pestaña no trae días con movimiento.</p>';
+  return `<div class="scroll-x"><table>
+    <thead><tr><th class="izq">Día</th><th>Inicio</th><th>Final</th><th>Recorrido</th><th>Costo</th><th>Litros</th><th class="izq">Observaciones</th></tr></thead>
+    <tbody>${hay.map(f => `<tr>
+      <td class="izq">${f.d}</td><td>${nf(f.ini)}</td><td>${nf(f.fin)}</td>
+      <td>${f.rec ? nf(f.rec) : ''}</td><td>${f.monto ? din(f.monto) : ''}</td>
+      <td>${f.litros ? nf(f.litros,2) : ''}</td>
+      <td class="izq" style="color:var(--tinta-2)">${esc(f.obs || '')}</td></tr>`).join('')}</tbody>
+  </table></div>`;
+}
+
+function tilesDe(kmIni, kmFin, rec, litros, monto, nCargas){
+  const rend = litros ? rec/litros : null, precio = litros ? monto/litros : null;
+  return `<div class="tiles">
+    <div class="tile"><div class="et">Kilometraje</div><div class="vl" style="font-size:22px">${nf(kmIni)}</div><div class="sb">→ ${nf(kmFin)}</div></div>
+    <div class="tile marcada"><div class="et">Recorrido</div><div class="vl">${nf(rec)}</div><div class="sb">km en el mes</div></div>
+    <div class="tile"><div class="et">Combustible</div><div class="vl" style="font-size:22px">${nf(litros,2)}</div><div class="sb">L${nCargas!=null?` · ${nCargas} carga${nCargas===1?'':'s'}`:''} · ${din(monto)}</div></div>
+    <div class="tile"><div class="et">Rendimiento</div><div class="vl">${rend ? nf(rend,2) : '—'}</div><div class="sb">km/L${precio?` · ${din(precio,3)}/L`:''}</div></div>
+  </div>`;
+}
+
+async function pintarHistorial(){
+  const regs = await leerMeses();
+  $('#cuentaHist').textContent = regs.length;
+
+  $('#listaHist').innerHTML = regs.length ? regs.map((r,i) => `
+    <details class="acor" style="--i:${Math.min(i,9)}">
+      <summary>${esc(r.nomMes)} ${r.anio}
+        <span class="nota">${nf(r.rec)} km · ${nf(r.litros,2)} L · ${din(r.monto)} · generado el ${fechaCorta(r.ts)}</span></summary>
+      <div class="dentro">
+        ${tilesDe(r.kmIni, r.kmFin, r.rec, r.litros, r.monto, r.cargas.length)}
+        <div style="margin-top:16px">${tablaDias(r.filas)}</div>
+        <div class="barra-acciones" style="margin-top:14px">
+          <button class="btn chico fantasma" type="button" data-borrar="${esc(r.id)}">Quitar del historial</button>
+          <span class="der"><button class="btn chico fuerte" type="button" data-bajar="${esc(r.id)}">Descargar otra vez <span class="flecha">↓</span></button></span>
+        </div>
+        <p class="ayuda" style="margin-top:8px; text-align:right">${esc(r.archivo)}</p>
+      </div>
+    </details>`).join('')
+    : '<p class="vacio">Todavía no has generado ningún mes aquí. En cuanto des <b>Generar</b>, aparece en esta lista con su Excel.</p>';
+
+  $('#listaHist').querySelectorAll('[data-bajar]').forEach(b => b.addEventListener('click', async () => {
+    const r = regs.find(x => x.id === b.dataset.bajar);
+    if (r && r.blob) bajar(r.blob, r.archivo);
+  }));
+  $('#listaHist').querySelectorAll('[data-borrar]').forEach(b => b.addEventListener('click', async () => {
+    await borrarMes(b.dataset.borrar);
+    pintarHistorial();
+  }));
+
+  /* los meses que ya venían en el libro */
+  const hojas = (S.libro ? S.libro.hojas : []).filter(h => !h.enBlanco)   // las plantillas no son meses
+    .sort((a,b) => ((b.anio||0)*12 + (b.mes||0)) - ((a.anio||0)*12 + (a.mes||0)));
+  $('#tablaLibro').innerHTML = hojas.length ? hojas.map((h,i) => `
+    <details class="acor" style="--i:${Math.min(i,9)}">
+      <summary>${esc(MESES[h.mes] || h.nombre)} ${h.anio || ''}
+        <span class="nota">${nf(h.tot.rec)} km · ${nf(h.tot.litros,2)} L · ${din(h.tot.monto)}</span></summary>
+      <div class="dentro">
+        ${h.desfase ? `<div class="aviso mal" style="margin-bottom:14px"><span class="pt"></span><div><b>El encabezado no coincide</b><span>
+          La pestaña se llama «${esc(h.nombre)}», pero la celda L7 del formato dice «${esc(h.nomMes)}»:
+          esa hoja se imprime con el mes equivocado. Se corrige en el Excel, a mano.</span></div></div>` : ''}
+        ${tilesDe(h.kmIni, h.kmFin, h.tot.rec, h.tot.litros, h.tot.monto, null)}
+        <div style="margin-top:16px">${tablaDias(h.filas)}</div>
+      </div>
+    </details>`).join('')
+    : (S.libro && S.libro.hojas.some(h => h.enBlanco)
+        ? '<p class="vacio">Este libro solo trae el formato en blanco, sin ningún mes capturado. Carga tu Excel en <b>El libro → Usar otro archivo…</b> y aquí aparecerán sus meses.</p>'
+        : '<p class="vacio">No hay ninguna pestaña con el formato de la bitácora.</p>');
+}
+
+function verHistorial(){
+  conTransicion(() => {
+    $('#v1').hidden = true; $('#v2').hidden = true;
+    $('#vHist').hidden = false;
+    $('#btnHistorial').dataset.activo = '1';
+    window.scrollTo({top:0, behavior:'instant'});
+  });
+  pintarHistorial();
+}
+function cerrarHistorial(){
+  conTransicion(() => {
+    $('#vHist').hidden = true;
+    $('#v' + S.paso).hidden = false;
+    $('#btnHistorial').dataset.activo = '0';
+    window.scrollTo({top:0, behavior:'instant'});
+  });
+}
+$('#btnHistorial').addEventListener('click', () => $('#vHist').hidden ? verHistorial() : cerrarHistorial());
+$('#cerrarHist').addEventListener('click', cerrarHistorial);
+
+$('#btnVaciarHist').addEventListener('click', async () => {
+  for (const r of await leerMeses()) await borrarMes(r.id);
+  pintarHistorial();
+});
+$('#btnLibroBase').addEventListener('click', async () => {
+  localStorage.removeItem(LLAVE);
+  try{ await usarIncrustado(); }catch(e){ sinLibro(e.message || String(e)); }
+  pintarHistorial();
+});
+$('#btnUsarComoLibro').addEventListener('click', () => {
+  const u = S.ultimoGenerado;
+  if (!u) return;
+  const ok = guardarLibro(u.nombre, u.bytes);
+  const b = $('#btnUsarComoLibro');
+  b.disabled = true;
+  b.textContent = ok ? 'Guardado · el mes que sigue arranca de aquí' : 'No cupo en este navegador';
+});
+
+/* =========================================================================
+   10 · Arranque: el libro de trabajo guardado, o el que viene incluido
+   ========================================================================= */
+/* el libro incrustado vive al final del documento: espera a que esté parseado */
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', arrancar, {once:true});
+else arrancar();
+refrescarCuenta();
+</script>
+
+<script id="libroIncrustado" type="text/plain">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</script>
+</body>
+</html>
