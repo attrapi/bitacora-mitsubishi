@@ -878,6 +878,7 @@ async function usarLibro(bytes, nombre, origen){
   S.libro.bytes = bytes;
   S.libro.origen = origen;
   pintarLibro();
+  refrescarCuenta();   // el libro nuevo puede traer otros meses: la pildora los cuenta
 }
 function guardarLibro(nombre, bytes){
   try{
@@ -1538,9 +1539,29 @@ const leerMeses   = ()  => conBD('readonly',  s => s.getAll())
 
 const fechaCorta = ts => new Date(ts).toLocaleDateString('es-MX', {day:'numeric', month:'short', year:'numeric'});
 
+/* La pildora azul: cuantos meses lleva esta bitacora, no solo los generados aqui.
+   Cuenta los meses del libro que son del mismo vehiculo que el ultimo —el libro
+   arrastra meses de un vehiculo anterior— mas los que hayas generado y todavia no
+   esten en el libro. Al escribir un mes nuevo sube sola al siguiente numero. */
+function idsDelLibro(){
+  const hojas = (S.libro ? S.libro.hojas : []).filter(h => !h.enBlanco && h.mes > 0);
+  if (!hojas.length) return [];
+  const orden = h => (h.anio || 0) * 12 + h.mes;
+  const cual = h => `${(h.veh && h.veh.marca) || ''} ${(h.veh && h.veh.tipo) || ''}`.trim().toLowerCase();
+  const ultimo = hojas.reduce((a, b) => orden(b) > orden(a) ? b : a);
+  return hojas.filter(h => cual(h) === cual(ultimo))
+              .map(h => `${h.anio}-${String(h.mes).padStart(2,'0')}`);
+}
+async function cuentaMeses(){
+  const ids = new Set(idsDelLibro());
+  for (const r of await leerMeses()) ids.add(r.id);
+  return ids.size;
+}
 async function refrescarCuenta(){
-  const n = (await leerMeses()).length;
+  const n = await cuentaMeses();
   $('#cuentaHist').textContent = n;
+  $('#btnHistorial').setAttribute('aria-label',
+    n === 1 ? 'Ver el historial · 1 mes' : `Ver el historial · ${n} meses`);
 }
 
 /* la tabla de días, igual para un mes generado aquí y para uno del libro */
@@ -1569,7 +1590,7 @@ function tilesDe(kmIni, kmFin, rec, litros, monto, nCargas){
 
 async function pintarHistorial(){
   const regs = await leerMeses();
-  $('#cuentaHist').textContent = regs.length;
+  refrescarCuenta();
 
   $('#listaHist').innerHTML = regs.length ? regs.map((r,i) => `
     <details class="acor" style="--i:${Math.min(i,9)}">
