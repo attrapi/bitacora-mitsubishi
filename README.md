@@ -21,11 +21,13 @@ La pestaña nueva se escribe **clonando el formato**, así que conserva bordes,
 tipografías, fórmulas vivas y la configuración de impresión. **Nada se
 sobrescribe:** baja un archivo nuevo a Descargas.
 
-El formato que viene dentro está **en blanco a propósito**, así que el Excel baja
-sin los datos del vehículo ni del resguardante —marca, tipo, modelo, placas,
-entidad, nombre, cargo y área— y sin logos. Esos se escriben una vez, a mano, en
-el archivo que baja; el mes siguiente los copia solo si le das *Usar como libro
-de trabajo* al terminar.
+El libro que viene dentro trae **la bitácora de junio a noviembre de 2026** con
+sus kilometrajes, cargas, litros y montos: eso es lo que ves en el historial. Lo
+que **no** trae es a quién está asignado el vehículo —nombre, cargo y área del
+resguardante— ni las **placas**, ni los logos institucionales: esas casillas van
+vacías a propósito. El Excel baja igual de completo en todo lo demás; esos cuatro
+datos y los logos se escriben una vez, a mano, en el archivo que baja, y el mes
+siguiente los copia solo si le das *Usar como libro de trabajo* al terminar.
 
 ## Cómo reparte los kilómetros
 
@@ -49,10 +51,12 @@ Arriba a la derecha, **Historial**: cada mes que generas queda ahí con su Excel
 completo, para consultarlo o volver a descargarlo. Vive en IndexedDB, en ese
 navegador y esa computadora. **El Excel que descargas es el respaldo de verdad.**
 
-Empieza vacío, y solo lista lo que generaste *desde aquí*: el navegador guarda
-cada sitio aparte, así que lo que hayas generado abriendo el archivo en tu disco
-no aparece en esta página, ni al revés. La página tampoco trae meses que mostrar
-por su cuenta: el formato que lleva dentro está en blanco.
+Son dos listas. **«Generados en esta computadora»** empieza vacía y solo muestra
+lo que generaste *desde aquí*: el navegador guarda cada sitio aparte, así que lo
+que hayas generado abriendo el archivo en tu disco no aparece en esta página, ni
+al revés. **«Meses que trae el libro»** son los seis meses que la página lleva
+dentro —junio a noviembre— con su kilometraje día a día, sus cargas y sus montos;
+esos están siempre, sin generar nada.
 
 ## Privacidad
 
@@ -61,9 +65,14 @@ por su cuenta: el formato que lleva dentro está en blanco.
 - Lo único que se descarga de internet es la librería que abre los `.xlsx`
   ([JSZip](https://stuk.github.io/jszip/), desde un CDN) y las tipografías.
   Después de la primera vez funciona sin conexión.
-- Este repositorio **no contiene ningún dato real**: ni nombres, ni cargos, ni
-  placas, ni kilometrajes, ni montos. La plantilla incrustada
-  (`plantilla-bitacora.xlsx`) está vacía a propósito.
+- Este repositorio **sí contiene el consumo real** de junio a noviembre de 2026:
+  kilometrajes, cargas, litros y montos. Está publicado a propósito.
+- Lo que **no** contiene, y se quita al armar la página: **nombres, cargos y
+  áreas** de los resguardantes, las **placas** de los vehículos, los **logos
+  institucionales** y los metadatos del Excel (la ruta en el disco y quién lo
+  guardó). La marca, el tipo y el modelo del vehículo sí se quedan.
+- `plantilla-bitacora.xlsx`, el formato vacío, sigue aquí por si lo quieres
+  suelto.
 - **El número de la tarjeta de combustible no está en la herramienta a
   propósito:** es un dato de medio de pago y no debe quedar en una página
   compartible.
@@ -72,11 +81,13 @@ por su cuenta: el formato que lleva dentro está en blanco.
 
 | Archivo | Para qué |
 |---|---|
-| `index.html` | La herramienta. Un solo archivo, con el formato en blanco dentro. |
+| `index.html` | La herramienta. Un solo archivo, con la bitácora de junio a noviembre dentro. |
 | `plantilla-bitacora.xlsx` | La plantilla suelta, por si la quieres abrir en Excel. Dos pestañas: 30 y 31 días. |
 
-Se armó con los scripts `hacer_plantilla.py` (saca la plantilla en blanco a
-partir de un libro real) y `hacer_publico.py` (incrusta la plantilla, quita el
-bloque que pedía cargar un archivo y la lista de meses del libro en el
-historial, y se niega a escribir la página si detecta un dato que no debería
-salir).
+Se armó con `publicar_con_libro.py`, que toma la herramienta tal cual, vacía las
+casillas de nombre, cargo, área y placas en las seis pestañas, borra esas cadenas
+de la tabla de textos del Excel, quita los logos y los metadatos del archivo, y
+no escribe la página si alguna de esas cadenas sigue dentro —o si se perdió algo
+que sí va—. Los otros dos scripts siguen ahí para la variante sin datos:
+`hacer_plantilla.py` saca la plantilla vacía y `hacer_publico.py` arma la página
+con ella.
