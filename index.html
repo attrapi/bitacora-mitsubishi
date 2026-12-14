@@ -750,12 +750,17 @@ async function analizarLibro(buffer, nombre){
     const ruta = destinos[m[2]];
     if (!ruta || !zip.file(ruta)) continue;
     const xml = await zip.file(ruta).async('string');
+    // el día de la primera fila no siempre es 1: julio arranca el 15, el día que
+    // cambió el vehículo. Antes se daba por hecho y la pestaña entera se descartaba.
+    const dia1 = xml.match(new RegExp('<c r="A'+FILA1+'"[^>]*>\\s*<v>(\\d+)</v>'));
+    if (!dia1) continue;
+    const d0 = +dia1[1];
     let n = 0;
-    while (new RegExp('<c r="A'+(FILA1+n)+'"[^>]*>\\s*<v>'+(n+1)+'</v>').test(xml)) n++;
+    while (new RegExp('<c r="A'+(FILA1+n)+'"[^>]*>\\s*<v>'+(d0+n)+'</v>').test(xml)) n++;
     if (!n) continue;
     const nomMes = (valorCelda(xml,'L7',sst) || '').trim();
     const anio = num(valorCelda(xml,'P7',sst));
-    const filas = filasDeHoja(xml, sst, n);
+    const filas = filasDeHoja(xml, sst, n, d0);
     const ft = FILA1 + n;                                  // la fila de TOTAL
     const tot = {
       rec:    num(valorCelda(xml,'F'+ft,sst)) ?? filas.reduce((a,f)=>a+(f.rec||0),0),
@@ -766,7 +771,7 @@ async function analizarLibro(buffer, nombre){
     const porPestana = MESES.findIndex(x => x.toLowerCase() === nomPestana.toLowerCase());
     const porCelda   = MESES.findIndex(x => x.toLowerCase() === nomMes.toLowerCase());
     hojas.push({
-      nombre: nomPestana, ruta, dias: n, filas, tot,
+      nombre: nomPestana, ruta, dias: n, dia1: d0, filas, tot,
       // la pestaña manda: el encabezado L7 a veces viene mal copiado
       mes: porPestana > 0 ? porPestana : porCelda,
       desfase: porPestana > 0 && porCelda > 0 && porPestana !== porCelda,
@@ -792,14 +797,14 @@ async function analizarLibro(buffer, nombre){
 const NOMBRE_INCRUSTADO = 'Bitácora ATTRAPI 2026.xlsx';
 
 /* lee los renglones de días de una pestaña, uno por uno y sin releer toda la hoja */
-function filasDeHoja(xml, sst, n){
+function filasDeHoja(xml, sst, n, d0 = 1){
   const out = [];
   for (let i = 0; i < n; i++){
     const f = FILA1 + i;
     const m = xml.match(new RegExp('<row r="'+f+'"[^>]*?(?:/>|>([\\s\\S]*?)</row>)'));
     const cuerpo = (m && m[1]) || '';
     out.push({
-      d: i+1,
+      d: d0 + i,
       ini:    num(valorCelda(cuerpo,'B'+f,sst)),
       fin:    num(valorCelda(cuerpo,'D'+f,sst)),
       rec:    num(valorCelda(cuerpo,'F'+f,sst)),
@@ -815,7 +820,7 @@ const LEDE_NORMAL = $('#lede').innerHTML;
 
 function pintarLibro(){
   const L = S.libro, u = L.ultima;
-  const dias = [...new Set(L.hojas.map(h => h.dias))].sort((a,b) => b-a);
+  const dias = [...new Set(L.hojas.filter(h => (h.dia1 || 1) === 1).map(h => h.dias))].sort((a,b) => b-a);
   if (L.enBlanco){ pintarLibroEnBlanco(L, dias); prepararPaso2(); actualizarCifras(); return; }
   $('#lede').innerHTML = LEDE_NORMAL;
   if (!$('#panelLibro')){ prepararPaso2(); actualizarCifras(); return; }   // no está el bloque: no hay nada que pintar
@@ -1349,7 +1354,9 @@ async function generarXlsx(){
 
     // --- plantilla: la pestaña con los mismos días, o la más larga
     const dd = filas.length;
-    const cands = S.libro.hojas.slice().sort((a,b) => b.dias - a.dias);
+    // una hoja parcial (julio, que arranca el 15) no sirve de plantilla: le faltan renglones
+    const enteras = S.libro.hojas.filter(h => (h.dia1 || 1) === 1);
+    const cands = (enteras.length ? enteras : S.libro.hojas).slice().sort((a,b) => b.dias - a.dias);
     const plantilla = cands.find(h => h.dias === dd) || cands[0];
     if (plantilla.dias < dd)
       throw new Error(`La plantilla más larga tiene ${plantilla.dias} días y el mes necesita ${dd}. Duplica a mano una pestaña de 31 días en el Excel y cárgalo en «El libro → Usar otro archivo».`);
